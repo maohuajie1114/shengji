@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="theme-color" content="#f4f5f1">
+  <title>双倍升级 · AI 复盘</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+  <svg aria-hidden="true" id="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="s0" viewBox="0 0 24 24"><path d="M12 1C8 6 2 8.5 2 14a5 5 0 009 3q-.5 4-4 6h10q-3.5-2-4-6a5 5 0 009-3C22 8.5 16 6 12 1Z"/></symbol>
+    <symbol id="s1" viewBox="0 0 24 24"><path d="M12 22C8 18 1 13 1 8a6 6 0 0111-3 6 6 0 0111 3c0 5-7 10-11 14Z"/></symbol>
+    <symbol id="s2" viewBox="0 0 24 24"><path d="M12 1a5 5 0 013.4 8.7A5.5 5.5 0 1113 17q.5 4 4 6H7q3.5-2 4-6A5.5 5.5 0 118.6 9.7 5 5 0 0112 1Z"/></symbol>
+    <symbol id="s3" viewBox="0 0 24 24"><path d="M12 .5 21.2 12 12 23.5 2.8 12Z"/></symbol>
+    <symbol id="s4" viewBox="0 0 24 24"><path d="M2 5l6 5 4-8 4 8 6-5-2 13H4zm2 15h16v2H4Z"/></symbol>
+  </svg>
+  <header>
+    <div class="bar">
+      <img src="logo.svg" alt="" width="36" height="36">
+      <h1>双倍升级</h1><span class="sub">AI 复盘</span>
+      <span id="source" class="meta"></span>
+      <div class="tools">
+        <button data-do="help" title="操作说明与快捷键 (?)" aria-label="操作说明与快捷键"><i data-icon="help"></i></button>
+        <span class="divider"></span>
+        <button data-do="notes" title="记录或查看关键步骤 (B)" aria-label="复盘笔记"><i data-icon="mark"></i><span id="noteTitle">笔记</span></button>
+        <button data-do="import" title="导入 JSON 牌谱" aria-label="导入"><i data-icon="upload"></i><span>导入</span></button>
+        <button data-do="export" title="导出整场 JSON 牌谱" aria-label="导出"><i data-icon="download"></i><span>导出</span></button>
+        <button data-do="new" class="primary"><i data-icon="add"></i>新对局</button>
+        <input type="file" id="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+  </header>
+  <main id="workspace" hidden>
+    <section class="stage" aria-label="复盘牌桌">
+      <div class="status">
+        <nav aria-label="选择局数" class="game">
+          <button data-do="gamePrev" aria-label="上一局" title="上一局"><i data-icon="left"></i></button>
+          <button data-do="games" title="整场记录与选局" id="gameLabel"></button>
+          <button data-do="gameNext" aria-label="下一局" title="下一局"><i data-icon="right"></i></button>
+        </nav>
+        <div id="levels"></div>
+        <div id="trump"></div>
+        <label class="perspective"><i data-icon="eye"></i>
+          <select id="perspective" aria-label="选择复盘视角">
+            <option value="-1">全知视角</option>
+            <option value="0">甲的视角</option>
+            <option value="1">乙的视角</option>
+            <option value="2">丙的视角</option>
+            <option value="3">丁的视角</option>
+          </select>
+          <i data-icon="down"></i>
+        </label>
+      </div>
+      <div class="felt" id="felt"></div>
+      <div class="controls">
+        <div class="scrub">
+          <button data-do="start" title="回到发牌亮主阶段 (Home)">亮主</button>
+          <div class="range">
+            <div class="track" id="ticks"></div>
+            <input id="cursor" type="range" min="0" max="1" value="0" aria-label="本局复盘进度">
+          </div>
+          <button data-do="end" title="跳到本局结算 (End)">结算</button>
+        </div>
+        <div class="transport">
+          <div id="progress"></div>
+          <div class="playback">
+            <button data-do="trickPrev" title="上一墩 (↑)" aria-label="上一墩"><i data-icon="back"></i></button>
+            <button data-do="prev" title="上一步 (←)" aria-label="上一步"><i data-icon="prev"></i></button>
+            <button data-do="play" class="primary round" title="播放或暂停 (空格)" aria-label="播放或暂停"></button>
+            <button data-do="next" title="下一步 (→)" aria-label="下一步"><i data-icon="next"></i></button>
+            <button data-do="trickNext" title="下一墩 (↓)" aria-label="下一墩"><i data-icon="forward"></i></button>
+          </div>
+          <div class="misc">
+            <label class="speed">
+              <select id="speed" aria-label="播放速度">
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2.0×</option>
+                <option value="4">4.0×</option>
+              </select>
+              <i data-icon="down"></i>
+            </label>
+            <button data-do="fullscreen" title="全屏切换 (F)" aria-label="全屏切换"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <div id="fork" hidden></div>
+      <section class="history">
+        <div class="panelTitle">
+          <h2><i data-icon="history"></i>对局记录</h2>
+          <button data-do="locate" title="定位到当前一步"><i data-icon="locate"></i>定位</button>
+        </div>
+        <div id="log"></div>
+      </section>
+      <section class="decisions">
+        <div class="panelTitle">
+          <h2><i data-icon="layers"></i><span id="decisionTitle">AI 决策</span></h2>
+          <span id="actor"></span>
+        </div>
+        <div id="detail"></div>
+      </section>
+    </aside>
+  </main>
+  <section id="error" hidden></section>
+  <dialog id="modal" aria-labelledby="heading">
+    <div class="panelTitle">
+      <h2 id="heading"></h2>
+      <button data-do="close" title="关闭 (Esc)" aria-label="关闭"><i data-icon="close"></i></button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="sample.js"></script>
+  <script src="replay.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
