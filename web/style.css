@@ -30,7 +30,6 @@ button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid
 select {appearance:none}
 [hidden] {display:none!important}
 small {font-size:12px;font-weight:400}
-h1 {font-size:21px;letter-spacing:1px;margin-left:8px;font-weight:750;white-space:nowrap}
 h2 {font-size:16px;display:flex;align-items:center;gap:9px}
 h3 {font-size:15px}
 button.primary {background:var(--jade);color:white;font-weight:600;padding:9px 16px}
@@ -40,22 +39,11 @@ button.primary:hover:not(:disabled) {background:#07503e}
 .i-play,.i-pause {fill:currentColor;stroke:none}
 .i-down {width:14px}
 .i-branch {width:16px}
-header {border-bottom:1px solid var(--line);background:white}
-.bar,main {width:min(100%,1960px);margin:auto;padding:0 var(--gutter)}
-.bar,.tools,.status,.game,.perspective,#levels,.level,#trump,.transport,.playback,.misc,.speed,.scrub,.panelTitle,#actor {
+main {width:min(100%,1960px);margin:auto;padding:0 var(--gutter)}
+.tools,.status,.game,.perspective,#levels,.level,#trump,.transport,.playback,.misc,.speed,.scrub,.panelTitle,#actor {
   display:flex;align-items:center;
 }
-.bar{height:calc(var(--top) - 1px)}
-.sub {font-size:16px;color:#52675f;margin-left:15px;padding-left:15px;border-left:1px solid #d1d9d4;font-weight:500}
-.meta {font-size:12px;color:var(--dim);margin-left:20px;white-space:nowrap}
 .tools {margin-left:auto;gap:4px;font-weight:500}
-.manualLink {color:var(--jade);font-weight:600;text-decoration:none;white-space:nowrap;padding:6px}
-.manualLink:hover {background:#edf5f1;border-radius:6px}
-@media(max-width:525px) {
-  .manualLink {font-size:12px;padding:3px}
-  .bar .sub,.bar [data-do="help"],.bar .divider {display:none}
-}
-@media(max-width:400px) {.bar img {display:none}.bar h1{font-size:15px;margin-left:0}}
 .tools .primary {margin-left:10px}
 .divider {width:1px;height:18px;background:var(--line);margin-inline:6px}
 main {
@@ -365,14 +353,9 @@ dialog .panelTitle {border-bottom:1px solid var(--line)}
   .history,.decisions {height:330px;width:50%;max-height:none}
   .decisions {border-left:1px solid var(--line);border-top:none}
   #fork {width:100%;flex:none}
-  .meta {display:none}
 }
 @media(max-width:680px) {
   :root {--top:56px}
-  .bar {padding-inline:10px}
-  .bar img {width:29px;height:29px}
-  h1 {font-size:17px;margin-left:5px}
-  .sub {font-size:12px;padding-left:8px;margin-left:8px}
   .tools {gap:0}
   .tools span {display:none}
   .tools button {padding:7px}
@@ -433,6 +416,5 @@ dialog .panelTitle {border-bottom:1px solid var(--line)}
   #content {padding:12px}
 }
 @media(max-width:380px) {
-  .sub {display:none}
   .playback button {padding:4px}
 }

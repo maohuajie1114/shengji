@@ -621,6 +621,7 @@ document.addEventListener('click',e=>{
   if(!b||b.disabled) return;
   actions[b.dataset.do]?.(Number(b.dataset.i));
 });
+byId('openRules').addEventListener('click',pause);
 byId('cursor').oninput=e=>go(Number(e.target.value));
 byId('perspective').onchange=e=>{
   view=Number(e.target.value);
@@ -629,7 +630,8 @@ byId('perspective').onchange=e=>{
 };
 byId('speed').onchange=e=>{e.target.blur();if(timer){pause();togglePlay();}};
 document.addEventListener('keydown',e=>{
-  if(!record||modal.open||e.ctrlKey||e.altKey||e.metaKey||e.target.matches('select,input:not([type=range])')) return;
+  if(!record||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey||e.target.matches('select,input:not([type=range])')) return;
+  if(e.key===' '&&e.target.id==='openRules')return;
   const k={b:'notes',B:'notes',ArrowLeft:'prev',ArrowRight:'next',ArrowUp:'trickPrev',ArrowDown:'trickNext',
     Home:'start',End:'end',' ':'play',f:'fullscreen',F:'fullscreen','?':'help'}[e.key];
   if(!k) return;

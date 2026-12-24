@@ -84,6 +84,12 @@ def exercise(page, address):
     page.goto((ROOT / "web" / "index.html").as_uri())
     page.wait_for_selector(".seat")
     assert "42" in page.locator("#source").inner_text()
+    click("play")
+    page.locator("#openRules").click()
+    assert page.locator('[data-do="play"] .i-play').is_visible()
+    page.locator('#rulebook nav button',has_text="计分、抠底与升级").click()
+    assert page.locator('#rulebook article').evaluate("node=>node.scrollTop>0")
+    page.locator('[aria-label="关闭规则"]').click()
     page.set_input_files("#file", file)
     page.locator("#source", has_text="123456").wait_for()
     assert page.locator(".try").count() == 0

@@ -612,7 +612,7 @@ document.addEventListener('click',e=>{
   if(fn)fn(Number(b.dataset.i),b);
 });
 document.addEventListener('keydown',e=>{
-  if(!started()||busy||$('dialog').open||e.target.matches('input,select,textarea'))return;
+  if(!started()||busy||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea,#openRules'))return;
   if(e.key==='Enter'&&isLive()&&pending.length){
     e.preventDefault();document.querySelector('[data-do="play"]')?.click();
   }else if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!viewing()&&edit<0){

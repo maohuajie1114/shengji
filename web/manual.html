@@ -8,6 +8,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="manual.css">
   <link rel="stylesheet" href="prelude.css">
+  <link rel="stylesheet" href="navigation.css">
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,9 +19,13 @@
     <symbol id="s4" viewBox="0 0 24 24"><path d="M2 5l6 5 4-8 4 8 6-5-2 13H4zm2 15h16v2H4Z"/></symbol>
   </svg>
   <header>
-    <div class="top">
-      <div class="brand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</div>
-      <nav><strong>手动记牌</strong><a href="index.html">AI 对局</a></nav>
+    <div class="siteHeader">
+      <div class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</div>
+      <nav class="modeNav" aria-label="对局与规则">
+        <a href="index.html">AI 对局</a>
+        <span aria-current="page">手动记牌</span>
+        <button type="button" id="openRules" aria-label="游戏规则" aria-haspopup="dialog" aria-controls="rulebook">游戏规则</button>
+      </nav>
       <span id="saved"></span>
       <div class="tools">
         <button data-do="guide" aria-label="使用说明" title="使用说明" class="guideBtn">?</button>
@@ -38,6 +43,7 @@
   </main>
   <dialog id="dialog"><div class="modalTop row"><h2 id="modalTitle"></h2><button data-do="close" aria-label="关闭">✕</button></div><div id="modalBody"></div></dialog>
   <div role="status" id="toast" hidden></div>
+  <script src="rulebook.js"></script>
   <script src="replay.js"></script>
   <script src="prelude.js"></script>
   <script src="manual.js"></script>

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import review
@@ -12,6 +13,13 @@ class Review(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.match = json.loads(review.request("/api/match?seed=42")[1])
+
+    def test_fresh_launch_opens_ai(self):
+        with patch.object(review, 'ReviewServer') as server, patch.object(review.webbrowser, 'open') as opened:
+            server.return_value.server_port = 12345
+            review.serve(0, True)
+            opened.assert_called_once_with('http://127.0.0.1:12345/')
+        self.assertEqual(review.request('/'), review.request('/index.html'))
 
     def test_complete(self):
         m = self.match

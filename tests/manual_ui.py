@@ -11,6 +11,43 @@ sys.path.insert(0,str(ROOT))
 import review
 
 
+def check_navigation(page,current):
+    nav=page.locator('header nav.modeNav')
+    assert nav.locator('[aria-current="page"]').inner_text()==current
+    assert nav.locator('a').inner_text()==('手动记牌' if current=='AI 对局' else 'AI 对局')
+    ai=nav.get_by_text('AI 对局',exact=True)
+    manual=nav.get_by_text('手动记牌',exact=True)
+    rules=nav.locator('button#openRules')
+    assert rules.inner_text().strip() in ('游戏规则','规则')
+    boxes=[item.bounding_box() for item in (ai,manual,rules)]
+    assert all(boxes),boxes
+    assert boxes[0]['x']<page.viewport_size['width']/2 and boxes[0]['y']<100,boxes
+    assert all(a['x']+a['width']<=b['x'] for a,b in zip(boxes,boxes[1:])),boxes
+    assert boxes[-1]['x']+boxes[-1]['width']<=page.viewport_size['width'],boxes
+
+
+def check_rulebook(page):
+    page.locator('nav.modeNav #openRules').click()
+    book=page.locator('dialog#rulebook')
+    assert book.locator('article section').count()==7
+    book.screenshot(path=ROOT/'build'/f"rules-{page.viewport_size['width']}.png")
+    if book.locator('select').is_visible():
+        book.locator('select').select_option('6')
+        assert book.locator('article').evaluate('node=>node.scrollTop>0')
+        book.locator('select').select_option('0')
+    book.locator('[data-topic="跟牌顺序"]').click()
+    assert book.locator('article').evaluate('node=>node.scrollTop>0')
+    search=book.locator('input[type=search]')
+    search.fill('抠底')
+    book.locator('mark:visible',has_text='抠底').first.wait_for()
+    search.press('Enter')
+    assert book.locator('[role="status"]').inner_text().startswith('2 /')
+    book.screenshot(path=ROOT/'build'/f"search-{page.viewport_size['width']}.png")
+    assert book.evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.keyboard.press('Escape')
+    book.wait_for(state='hidden')
+
+
 def run(browser,address):
     page=browser.new_page(viewport={"width":1440,"height":900})
     page.set_default_timeout(6000)
@@ -28,7 +65,24 @@ def run(browser,address):
     def fits(name):
         rect=button(name).bounding_box()
         assert rect['height']+rect['y']<=page.viewport_size['height'],(name,rect,page.viewport_size)
-    page.goto(address+'manual.html')
+    page.goto(address)
+    page.locator('.seat').first.wait_for()
+    check_navigation(page,'AI 对局')
+    click('next')
+    position=page.locator('#cursor').input_value()
+    width(390,844)
+    check_navigation(page,'AI 对局')
+    check_rulebook(page)
+    assert page.locator('#cursor').input_value()==position
+    page.locator('nav.modeNav a').click()
+    button('level',7).wait_for()
+    check_navigation(page,'手动记牌')
+    width(1440,900)
+    check_navigation(page,'手动记牌')
+    page.locator('nav.modeNav a').click()
+    page.locator('.seat').first.wait_for()
+    check_navigation(page,'AI 对局')
+    page.locator('nav.modeNav a').click()
     click('level',7)
     click('trump',-1)
     click('dealer',3)
@@ -54,6 +108,9 @@ def run(browser,address):
     button('hand',23).wait_for()
     assert page.locator('.hand .tile').count()==25
     click('hand',23)
+    check_rulebook(page)
+    assert page.locator('.hand .tile.selected[data-i="23"]').count()==1
+    assert button('play').is_enabled()
     click('play')
     page.locator('.grade').wait_for()
     assert page.locator('.hand .tile').count()==24
@@ -145,7 +202,7 @@ if __name__=='__main__':
         try:
             with patch.object(review.webbrowser,'open') as opened:
                 review.serve(server.server_port,True)
-                opened.assert_called_once_with(f'http://127.0.0.1:{server.server_port}/manual.html')
+                opened.assert_called_once_with(f'http://127.0.0.1:{server.server_port}/')
             with sync_playwright() as pw:
                 browser=pw.chromium.launch()
                 run(browser,f'http://127.0.0.1:{server.server_port}/')

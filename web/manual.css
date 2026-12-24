@@ -18,19 +18,11 @@ button.primary:hover:enabled{background:#04553f}
 button.outline,select,input{border:1px solid #d8e1db;border-radius:8px;background:white;padding:7px 10px;min-width:0}
 button.text{color:var(--green);font-size:13px;padding:6px 8px}
 button.bad{color:#b53126}
-.row,.top,.brand,.tools,nav,.line,.actions,.info,.scoreLine{display:flex;align-items:center;gap:10px}
+.row,.tools,.line,.actions,.info,.scoreLine{display:flex;align-items:center;gap:10px}
 .row{justify-content:space-between}
 .line{flex-wrap:wrap}
 .actions{justify-content:flex-end;flex-wrap:wrap}
-header{background:white;border-bottom:1px solid var(--line)}
-.top,main{max-width:1540px;margin:auto;padding-inline:clamp(14px,2vw,34px)}
-.top{min-height:66px}
-.brand{font-size:20px;font-weight:750;white-space:nowrap}
-nav{margin-left:26px;gap:25px;white-space:nowrap}
-nav strong,nav a{padding:21px 1px 19px;border-bottom:3px solid transparent}
-nav strong{color:var(--green);border-color:var(--green)}
-nav a,#saved{color:var(--dim)}
-#saved{font-size:12px;margin-left:18px}
+main{max-width:1540px;margin:auto;padding-inline:clamp(14px,2vw,34px)}
 .tools{margin-left:auto;gap:3px}
 .tools .primary{margin-left:8px;padding:8px 14px}
 .tools .guideBtn{border-radius:100%;border:1.5px solid #96a9a0;width:21px;height:21px;padding:0;margin-right:10px;font-size:13px}
@@ -202,8 +194,6 @@ dialog::backdrop{background:#0c27247d;backdrop-filter:blur(3px)}
 }
 @media(max-height:785px){
   main{padding-block:12px}
-  .top{min-height:55px}
-  nav strong,nav a{padding-block:16px 14px}
   .intro{margin-bottom:10px}
   .table{height:230px}
   .tile{height:53px}
@@ -263,15 +253,10 @@ dialog::backdrop{background:#0c27247d;backdrop-filter:blur(3px)}
   .live{gap:10px}
   .reportWrap{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}
   .logBox{margin:0}
-  #saved{display:none}
   .tools{gap:0}
 }
 @media(max-width:680px){
-  .top{flex-wrap:wrap;gap:6px;justify-content:space-between;padding-block:8px}
-  nav{margin-left:auto;gap:18px}
-  nav strong,nav a{padding-block:5px}
-  .brand{font-size:17px}
-  .tools{width:100%;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;font-size:13px}
+  .tools{font-size:13px}
   .tools .guideBtn{margin:0}
   .tools .primary{margin-left:0;padding:5px 9px}
   .intro{margin-block:0 10px}

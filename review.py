@@ -21,6 +21,7 @@ MODEL = ROOT / "models" / "champion.txt"
 MANUAL = ROOT / "build" / ("manual.exe" if os.name == "nt" else "manual")
 MODES = {"ai": str(MODEL), "base": "base", "random": "random"}
 FILES = {"index.html": "text/html", "style.css": "text/css", "logo.svg": "image/svg+xml",
+         "navigation.css": "text/css", "rulebook.js": "text/javascript",
          "manual.html": "text/html", "manual.js": "text/javascript", "manual.css": "text/css",
          "prelude.js": "text/javascript", "prelude.css": "text/css",
          "app.js": "text/javascript", "replay.js": "text/javascript", "sample.js": "text/javascript"}
@@ -187,13 +188,13 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def manual_running(port):
-    """Reuse this origin so double-clicking again can reopen the local notebook."""
+def review_running(port):
+    """Reuse the browser's local storage origin if the running server supports both pages."""
     conn = HTTPConnection("127.0.0.1", port, timeout=1)
     try:
-        conn.request("GET", "/manual.html")
+        conn.request("GET", "/navigation.css")
         response = conn.getresponse()
-        page = (WEB / "manual.html").read_bytes()
+        page = (WEB / "navigation.css").read_bytes()
         return response.status == 200 and response.read(len(page)+1) == page
     except (OSError, HTTPException):
         return False
@@ -204,8 +205,8 @@ def manual_running(port):
 def serve(port, launch):
     if not all(path.is_file() for path in (EXE, MANUAL, MODEL)):
         raise FileNotFoundError("Run build.ps1 and check models/champion.txt first.")
-    if launch and port and manual_running(port):
-        webbrowser.open(f"http://127.0.0.1:{port}/manual.html")
+    if launch and port and review_running(port):
+        webbrowser.open(f"http://127.0.0.1:{port}/")
         return
     try:
         server = ReviewServer(("127.0.0.1", port), Handler)
@@ -215,9 +216,9 @@ def serve(port, launch):
         server = ReviewServer(("127.0.0.1", 0), Handler)
     with server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"Double Up  {url}manual.html\nPress Ctrl+C to stop.", flush=True)
+        print(f"Double Up  {url}\nPress Ctrl+C to stop.", flush=True)
         if launch:
-            webbrowser.open(url+"manual.html")
+            webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

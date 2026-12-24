@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <meta name="theme-color" content="#f4f5f1">
-  <title>双倍升级 · AI 复盘</title>
+  <title>AI 对局 · 双倍升级</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="navigation.css">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
 </head>
 <body>
@@ -17,12 +18,15 @@
     <symbol id="s4" viewBox="0 0 24 24"><path d="M2 5l6 5 4-8 4 8 6-5-2 13H4zm2 15h16v2H4Z"/></symbol>
   </svg>
   <header>
-    <div class="bar">
-      <img src="logo.svg" alt="" width="36" height="36">
-      <h1>双倍升级</h1><span class="sub">AI 复盘</span>
+    <div class="siteHeader">
+      <h1 class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</h1>
+      <nav class="modeNav" aria-label="对局与规则">
+        <span aria-current="page">AI 对局</span>
+        <a href="manual.html">手动记牌</a>
+        <button type="button" id="openRules" aria-label="游戏规则" aria-haspopup="dialog" aria-controls="rulebook">游戏规则</button>
+      </nav>
       <span id="source" class="meta"></span>
       <div class="tools">
-        <a class="manualLink" href="manual.html" title="指定级牌并手动记牌">手动记牌</a>
         <button data-do="help" title="操作说明与快捷键 (?)" aria-label="操作说明与快捷键"><i data-icon="help"></i></button>
         <span class="divider"></span>
         <button data-do="notes" title="记录或查看关键步骤 (B)" aria-label="复盘笔记"><i data-icon="mark"></i><span id="noteTitle">笔记</span></button>
@@ -116,6 +120,7 @@
     <div id="content"></div>
   </dialog>
   <div id="toast" role="status" hidden></div>
+  <script src="rulebook.js"></script>
   <script src="sample.js"></script>
   <script src="replay.js"></script>
   <script src="app.js"></script>

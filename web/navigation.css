@@ -1,0 +1,113 @@
+/* Shared game navigation and rulebook for live and offline pages. */
+header{background:#fff;border-bottom:1px solid #dfe6e2}
+.siteHeader,.siteBrand,.modeNav,.modeNav>*{display:flex;align-items:center}
+.siteHeader{max-width:1960px;margin:auto;padding-inline:clamp(12px,1.5vw,28px);height:67px;white-space:nowrap}
+.siteBrand{font:750 20px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;gap:9px;margin:0;letter-spacing:.5px}
+.modeNav{height:100%;margin-left:clamp(20px,2.8vw,42px);gap:clamp(15px,2vw,28px)}
+.modeNav>*{height:100%;padding:3px 1px 0;border:0;border-bottom:3px solid transparent;border-radius:0;
+  text-decoration:none;color:#506660;font-size:14px;font-weight:500}
+.modeNav>[aria-current]{color:#08634c;font-weight:700;border-bottom-color:#087455}
+.modeNav>a:hover,.modeNav>button:hover:enabled{background:transparent;color:#08634c;border-color:#93c8b3}
+.modeNav>a:focus-visible{outline:2px solid #27b48f}
+#source,#saved{font-size:12px;color:var(--dim);margin-left:26px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:790px){
+  .siteHeader{height:57px}
+}
+@media(max-width:1000px){
+  #source,#saved{display:none}
+  .siteHeader .tools{gap:1px}
+  .siteHeader .tools button{padding-inline:8px}
+  .siteHeader .divider{margin-inline:3px}
+}
+@media(max-width:860px){
+  .siteBrand{font-size:17px;gap:6px}
+  .siteBrand img{width:29px;height:29px}
+  .modeNav{gap:14px;margin-left:18px}
+  .siteHeader .tools .icon+span{display:none}
+  .siteHeader .tools .guideBtn{margin-right:4px}
+  .siteHeader .tools .primary{margin-left:4px}
+}
+@media(max-width:740px){
+  .siteHeader{padding:0 12px;height:auto;flex-wrap:wrap}
+  .siteHeader .tools{width:100%;justify-content:space-between;border-top:1px solid var(--line);padding-block:4px;font-size:13px}
+  .siteHeader .tools .divider{display:none}
+  .siteHeader .tools .icon+span{display:inline}
+  .siteHeader .tools button{padding:6px 8px}
+  .siteHeader .tools .primary{padding:6px 9px;gap:3px}
+  .modeNav{height:48px;margin-left:clamp(14px,5vw,30px);gap:clamp(12px,4vw,24px)}
+  .modeNav>*{font-size:13px}
+}
+@media(max-width:380px){
+  .siteHeader{padding-inline:8px}
+  .siteBrand{font-size:15px}
+  .siteBrand img{width:25px;height:25px}
+  .modeNav{margin-left:12px;gap:10px}
+  .siteHeader .tools button{padding-inline:5px}
+}
+@media(max-width:345px){
+  .siteBrand img{display:none}
+  .siteHeader .tools .icon+span{display:none}
+}
+
+body:has(#rulebook[open]){overflow:hidden}
+#rulebook{
+  --forest:#07644c;--border:#dfe7e2;
+  width:min(970px,95vw);height:min(780px,90dvh);max-width:none;max-height:none;overflow:hidden;
+  border:none;border-radius:18px;padding:0;background:white;color:#1a302b;
+  box-shadow:0 22px 80px #07241d47;font:14px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+#rulebook[open]{display:flex;flex-direction:column}
+#rulebook::backdrop{background:#081e19a3;backdrop-filter:blur(3px)}
+.rbHeader,.rbHeader h2,.rbSearch,.rbBody{display:flex;align-items:center}
+.rbHeader{gap:16px;padding:14px 20px 14px 24px;border-bottom:1px solid var(--border)}
+.rbHeader h2{font-size:18px;gap:10px;white-space:nowrap}
+.rbHeader svg{width:23px;height:23px;fill:none;stroke:var(--forest);stroke-width:1.8;stroke-linejoin:round}
+.rbSearch{margin-left:auto;padding:3px 5px 3px 12px;border:1px solid #d8e3db;border-radius:10px;background:#f8faf8}
+.rbSearch:focus-within{border-color:#329272}
+.rbSearch input{width:205px;min-width:0;border:0;background:none;padding:4px 0;font:inherit;line-height:1.5;outline:none}
+.rbSearch span{min-width:54px;text-align:center;color:#586e65;white-space:nowrap;font-size:12px}
+.rbHeader button{width:30px;height:30px;font-size:18px;padding:0}
+.rbHeader .rbClose{font-size:16px}
+.rbBody{min-height:0;flex:1;align-items:stretch}
+.rbChapters{display:none}
+#rulebook nav{flex:none;width:202px;padding:18px 11px;background:#f6f9f6;border-right:1px solid var(--border);overflow:auto}
+#rulebook nav button{display:flex;justify-content:start;width:100%;padding:10px 14px;margin-bottom:4px;color:#415c54}
+#rulebook nav button[aria-current]{background:#deeee5;color:#065740;font-weight:700}
+#rulebook article,#rulebook nav{scrollbar-width:thin;scrollbar-color:#b9cdc3 transparent;overscroll-behavior:contain}
+#rulebook article{overflow:auto;min-width:0;flex:1;padding:20px 32px 35px;outline-offset:-2px;line-height:1.85}
+#rulebook section+section{margin-top:23px;border-top:1px solid var(--border);padding-top:22px}
+#rulebook h3{font-size:20px;color:#0d5441}
+#rulebook h4{font-size:16px;margin:20px 0 6px;color:#0d5441}
+#rulebook p,#rulebook li{margin:9px 0}
+#rulebook ul,#rulebook ol{padding-left:24px;margin:10px 0}
+#rulebook li::marker{color:var(--forest);font-weight:700}
+#rulebook table{margin:16px 0;width:100%;border-spacing:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;font:inherit;line-height:1.6}
+#rulebook th,#rulebook td{padding:9px 12px;text-align:left;overflow-wrap:anywhere}
+#rulebook tr+tr td{border-top:1px solid var(--border)}
+#rulebook th{background:#eff6f1;color:#14503d}
+#rulebook tr:nth-child(odd) td{background:#fafcfa}
+.rbQuick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.rbQuick button{justify-content:space-between;background:#f4f8f5;border:1px solid #deebe2;color:#06654b;padding:8px 12px;font-size:13px}
+.rbQuick button::after{content:'›';font-size:19px;line-height:1}
+.rbCards{display:inline-flex;flex-wrap:wrap;gap:3px}
+.rbCards b{border:1px solid #d8dfdd;border-radius:4px;color:#c7243c;background:white;padding:5px;white-space:nowrap}
+#rulebook mark{color:inherit;background:#ffedb3;border-radius:3px}
+#rulebook .activeHit{background:#ffc365;outline:1px solid #d68f32}
+@media(max-width:740px){
+  #rulebook{width:96vw;height:94dvh;border-radius:13px}
+  .rbHeader{flex-wrap:wrap;padding:10px 13px;gap:7px}
+  .rbHeader h2{font-size:16px}
+  .rbHeader .rbClose{margin-left:auto}
+  .rbSearch{order:3;width:100%}
+  .rbSearch input{flex:1;width:auto}
+  .rbBody{flex-direction:column}
+  #rulebook nav{display:none}
+  .rbChapters{display:flex;align-items:center;gap:15px;background:#f4f8f5;padding:5px 16px;
+    color:#536d61;font-size:13px;border-bottom:1px solid var(--border)}
+  .rbChapters select{appearance:auto;flex:1;border:0;background:transparent;color:var(--forest);font-weight:600;padding:6px 0}
+  #rulebook article{padding:14px 16px 28px}
+  #rulebook h3{font-size:18px}
+  #rulebook th,#rulebook td{font-size:12px;padding:7px 5px}
+  .rbQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rbQuick button{padding:7px 9px}
+}
