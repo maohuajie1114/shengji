@@ -3,13 +3,13 @@
 // Optional public auction log. A private eight-card entry is allowed only for me.
 // A player may recall just part of the auction, so the final table settings win.
 window.Prelude = (() => {
-  const names = ['我','下家','对家','上家'];
-  const labels = {
-    show:'首亮', raise:'加固', counter:'反主', take:'拿底',
-    bury:'垫底', bid:'抢反底', steal:'反底成功'
-  };
+  const {seats,cards:facesText,auction:t}=RecordText;
+  const names = [seats.self,seats.next,seats.partner,seats.previous];
+  const labels = t.actions;
+  const suitNames = [facesText.spades,facesText.hearts,facesText.clubs,facesText.diamonds];
+
   const suits = ['♠','♥','♣','♦'];
-  const trumps = ['黑桃主','红桃主','梅花主','方块主'];
+  const trumps = suitNames.map(suit=>message(facesText.trump,{suit}));
   const privateType = type => type==='take'||type==='bury';
   const levelOf = d => d.levels[d.dealer%2];
   const suit = c => Math.floor(c/13);
@@ -17,7 +17,7 @@ window.Prelude = (() => {
   const trumpOf = c => c>=52 ? -1 : suit(c);
   const face = c => {
     const red = c===53 || [1,3].includes(suit(c));
-    const label = c>=52 ? (c===52?'小王':'大王') :
+    const label = c>=52 ? (c===52?facesText.lowJoker:facesText.highJoker) :
       suits[suit(c)]+({11:'J',12:'Q',13:'K',14:'A'}[rank(c)]||rank(c));
     return '<b class="pre-face'+(red?' red':'')+'">'+label+'</b>';
   };
@@ -25,9 +25,9 @@ window.Prelude = (() => {
   const events = data => data.prelude===undefined ? [] : data.prelude;
   function validate(data) {
     const list=events(data);
-    if(!Array.isArray(list) || list.length>64) throw Error('亮主与垫底记录格式不正确。');
+    if(!Array.isArray(list) || list.length>64) throw Error(t.invalid);
     list.forEach((item,i)=>{
-      const fail = () => { throw Error('请检查亮主与垫底记录的第 '+(i+1)+' 步。'); };
+      const fail = () => { throw Error(message(t.checkStep,{step:i+1})); };
       if(!item || typeof item.type!=='string' || !Object.hasOwn(labels,item.type) ||
          !Number.isInteger(item.seat) || item.seat<0 || item.seat>3 ||
          !Array.isArray(item.cards) || item.cards.length>8) fail();
@@ -75,14 +75,14 @@ window.Prelude = (() => {
     const expanded = el.querySelector('details')?.open ?? (!readonly && list.length>0);
     if(readonly&&!list.length) {el.replaceChildren();return;}
     const rows=list.map(({type,seat,cards},i)=>{
-      const action=readonly ? '' : '<button type="button" data-edit="'+i+'">更正</button>';
-      const detail=privateType(type)&&!cards.length ? '8 张' : cards.map(face).join(' ');
+      const action=readonly ? '' : '<button type="button" data-edit="'+i+'">'+t.edit+'</button>';
+      const detail=privateType(type)&&!cards.length ? message(facesText.cardCount,{count:8}) : cards.map(face).join(' ');
       return '<li><small>'+(i+1)+'</small><span class="pre-seat'+(seat%2?' other':'')+'">'+names[seat]+
         '</span><strong>'+labels[type]+'</strong><span class="pre-cards">'+detail+'</span>'+action+'</li>';
     }).join('');
-    const title=readonly?'亮主与垫底过程':'记录亮主与垫底过程（可选）';
+    const title=readonly?t.details:t.record;
     el.innerHTML='<details class="prelude"'+(expanded?' open':'')+'><summary>'+title+
-      (list.length?'<span>'+list.length+' 步</span>':'')+'</summary>'+
+      (list.length?'<span>'+message(RecordText.library.steps,{count:list.length})+'</span>':'')+'</summary>'+
       '<ol>'+rows+'</ol><div class="pre-editor"></div></details>';
     if(readonly) return;
     const root=el.querySelector('.prelude');
@@ -92,8 +92,8 @@ window.Prelude = (() => {
     const trump=latest?trumpOf(latest.cards[0]):data.trump;
     const owner=burial?burial.seat:data.owner;
     const hint=[];
-    if(trump!==data.trump) hint.push(trumps[trump]||'无主');
-    if(owner!==data.owner) hint.push(names[owner]+'垫底');
+    if(trump!==data.trump) hint.push(trumps[trump]||facesText.noTrump);
+    if(owner!==data.owner) hint.push(message(t.owner,{seat:names[owner]}));
     const opts=(values,value)=>values.map(([key,text])=>
       '<option value="'+key+'"'+(key===value?' selected':'')+'>'+text+'</option>').join('');
     const commit=(next,extra={})=>{
@@ -110,17 +110,17 @@ window.Prelude = (() => {
       const key=action==='show'&&current?.cards.length===2?'pair':action;
       root.querySelectorAll('ol li').forEach((li,i)=>li.classList.toggle('editing',i===index));
       editor.innerHTML=
-        (current?'<p>正在更正第 '+(index+1)+' 步</p>':'')+
-        '<div class="pre-fields"><select aria-label="亮反或垫底的座位">'+opts(names.map((n,i)=>[i,n]),who)+
-        '</select><select aria-label="定主与垫底动作">'+opts([['show','首亮单张'],['pair','首亮对子'],
+        (current?'<p>'+message(t.editing,{step:index+1})+'</p>':'')+
+        '<div class="pre-fields"><select aria-label="'+t.seat+'">'+opts(names.map((n,i)=>[i,n]),who)+
+        '</select><select aria-label="'+t.action+'">'+opts([['show',t.showSingle],['pair',t.showPair],
           ...Object.entries(labels).slice(1)],key)+'</select></div>'+
-        '<div class="pre-faces" role="group" aria-label="亮出的牌"></div>'+
-        '<div class="pre-actions"><button type="button" class="add">'+(current?'保存更正':'记一笔')+'</button>'+
-        (current?'<button type="button" class="cancel">取消</button><button type="button" class="remove">删除这步</button>':
-          (list.length?'<button type="button" class="undo">撤销上一步</button>':'')+
-          (pick?'<button type="button" class="pickup">从 33 张中垫底</button>':''))+'</div>'+
-        (!current&&hint.length?'<div class="pre-sync">记录中为'+hint.join('、')+'<button type="button">更新设置</button></div>':'')+
-        '<p role="status">可以只记已知步骤。其他三家拿底、垫底只记录动作。</p>';
+        '<div class="pre-faces" role="group" aria-label="'+t.shown+'"></div>'+
+        '<div class="pre-actions"><button type="button" class="add">'+(current?RecordText.actions.saveEdit:t.add)+'</button>'+
+        (current?'<button type="button" class="cancel">'+RecordText.actions.cancel+'</button><button type="button" class="remove">'+t.remove+'</button>':
+          (list.length?'<button type="button" class="undo">'+t.undo+'</button>':'')+
+          (pick?'<button type="button" class="pickup">'+t.bury+'</button>':''))+'</div>'+
+        (!current&&hint.length?'<div class="pre-sync">'+message(t.settings,{settings:hint.join(t.separator)})+'<button type="button">'+t.update+'</button></div>':'')+
+        '<p role="status">'+t.hint+'</p>';
       const [seat,kind]=editor.querySelectorAll('select');
       const faces=editor.querySelector('.pre-faces');
       const status=editor.querySelector('[role="status"]');
@@ -132,7 +132,7 @@ window.Prelude = (() => {
         if(!['show','pair','raise'].includes(kind.value)) choices.push(52,53);
         if(!choices.includes(card)) card=choices[0];
         faces.innerHTML=choices.map(c=>'<button type="button" aria-pressed="'+(c===card)+'" data-face="'+c+'">'+
-          face(c)+(kind.value==='show'?'':'<small>对</small>')+'</button>').join('');
+          face(c)+(kind.value==='show'?'':'<small>'+t.pair+'</small>')+'</button>').join('');
       }
       kind.onchange=()=>{
         if(kind.value==='raise'&&latest?.type==='show') {
@@ -149,7 +149,7 @@ window.Prelude = (() => {
       };
       draw();
       editor.querySelector('.add').onclick=()=>{
-        if(!current&&list.length>=64) {status.textContent='已记录 64 步，请先删去多余步骤。';return;}
+        if(!current&&list.length>=64) {status.textContent=t.tooMany;return;}
         const type=kind.value==='pair'?'show':kind.value;
         const s=Number(seat.value);
         const cards=privateType(type)?
@@ -170,14 +170,14 @@ window.Prelude = (() => {
         if(pick) editor.querySelector('.pickup').onclick=async()=>{
           try {
             const prior=data.hand||[], bottom=data.owner===0?(data.kitty||[]):[];
-            const all=await pick({title:'拿底后我的 33 张牌',count:33,selected:[...prior,...bottom]});
+            const all=await pick({title:t.takeKitty,count:33,selected:[...prior,...bottom]});
             if(!all) return;
-            if(all.length!==33) throw Error('请录满 33 张牌。');
-            const kitty=await pick({title:'选出我垫下的 8 张',count:8,available:all.slice(),
+            if(all.length!==33) throw Error(t.needCards);
+            const kitty=await pick({title:t.buryKitty,count:8,available:all.slice(),
               selected:subtract(all,bottom)?bottom.slice():[]});
             if(!kitty) return;
             const hand=subtract(all,kitty);
-            if(!hand || hand.length!==25) throw Error('请从 33 张中选择 8 张底牌。');
+            if(!hand || hand.length!==25) throw Error(t.needKitty);
             const revised=list.slice();
             const replacing=prev?.type==='bury'&&prev.seat===0;
             if(replacing) revised.pop();

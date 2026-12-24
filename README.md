@@ -1,64 +1,78 @@
-# 双倍升级 · AI 复盘
+# Double Up · AI match review
 
-双击 **[启动复盘.cmd](启动复盘.cmd)**，浏览器默认打开 [AI 对局](http://127.0.0.1:18765/)。左上角可以切换「AI 对局」与「[手动记牌](http://127.0.0.1:18765/manual.html)」。记牌与评分都在本机进行。关闭启动窗口可停止服务。
+English | [简体中文](README.zh-CN.md) · [Game rules](RULES.md) · [中文规则](RULES.zh-CN.md) · [Training report](reports/README.md)
 
-两页左上角的「游戏规则」都能打开完整规则。可按章节查阅，也可输入「抠底」「甩错」等关键词，按 Enter 跳到下一处，按 Esc 关闭。查看规则时会暂停播放，并保留当前手动选牌。离线打开页面也能查规则。
+Double Up is a four-player, two-deck trick-taking game. Partners sit opposite each other and race from level 3 to **past the ace**. Replay a full AI match, try a different move from the same deal, or record a game from your own seat and review each decision.
 
-## 记录自己的实战
+## Quick start
 
-1. 选本局打几（3 到 A）、最终主花色或无主、庄家。你固定在下方，对家在上方。为了正确计算升级，可以填抓分方当前级别。
-2. 录入垫底后你手里的 25 张牌，连续点两次选一对。只想先体验时，可点「填入示例手牌」。亮主、反主和拿底过程可以选填。若最后由你垫底，可补录 8 张底牌，或展开「记录亮主与垫底过程」从 33 张中垫底。
-3. 点「开始记牌」。轮到自己就点手牌，轮到其他人就点牌面表，按 Enter 或确认按钮提交。只显示自己的余牌、其他人的余牌数和公开记录。甩错时先选实际领出的组，再点「甩错记录」补录收回的牌与罚分。
-4. 点击出牌记录、概率图或用左右方向键回放。可以撤销、恢复、更正，或从某一手另存一份继续记。收局后可以直接回看最低分的一手。牌谱保存在当前浏览器中，可通过「我的牌谱」续记。手动记录和 AI 对局的 JSON 格式不同，请在对应页面导入。
+The **game interface is in Simplified Chinese**. The table below pairs the on-screen labels with their English meanings.
 
-### 怎样读评分
+On Windows, install Python 3.10 or later and the MSVC x64 C++ tools and Windows SDK from Visual Studio. Double-click **[start game.cmd](start%20game.cmd)**. The launcher builds any missing engines, starts a local server and opens [AI Matches](http://127.0.0.1:18765/). Trained weights are included. Close the console window to shut down the server.
 
-每次自己出牌后，引擎只用当时的手牌、已知底牌和公开信息，按余牌数和缺门等条件抽取 192 组可能的暗牌。它把实出和模型选出的最多四种其他打法放在同一批局面中推演到结算。自己的最终垫底则与 AI 从同样 33 张中选出的垫法比较。早期亮反和其他人的操作只记录。
-
-庄家方看守庄概率（抓分方低于 80 分），抓分方看上庄概率（至少 80 分）。这是本局模拟估计，未经真人对战校准。相邻两手的波动也包含其他人出牌的影响。**本手评分 = 100 − 实出落后本次最佳候选的百分点数**。例如实出 62%，最佳为 70%，得 92 分。满分表示本次比较中没有更高的估计值。只有一种合法出法时标为「必跟」或「必出」，不计入平均分。
-
-## AI 对局
-
-默认用种子 42 载入一场从 3 打到越过 A 的比赛。甲丙使用训练好的 AI，乙丁使用固定规则策略。
-
-单独打开 [web/index.html](web/index.html) 就能离线看完整示例、写笔记和导入牌谱。生成对局与改打需要本地服务。没有账号、上传或联网依赖。
-
-### 先试这一手
-
-打开第 5 局，在右侧点击第 16 墩，查看甲的领出。也可以在本地服务启动后[直接跳转到这一手](http://127.0.0.1:18765/#seed=42&game=5&trick=16&play=1)。
-
-甲有红桃 5、梅花 5 对、小王对和大王。打 5 无主时，级牌对和小王对相邻。原局甲把六张主牌一起甩出，抠底按两连对乘 8。点梅花 5 旁的「改打」，先拆出一张梅花 5，剩下的五张就只能按对子乘 4。两条路线都抓到 115 分，底牌原分都是 40 分。
-
-| 领出 | 抠底 | 结算 | 甲丙升级 |
-| --- | ---: | ---: | --- |
-| 甩六张 | 40 × 8 | 435 | 7 → 10 |
-| 单出梅花 5 | 40 × 4 | 275 | 7 → 10 |
-
-两种路线相差 160 分，却都停在必打的 10。可以切到原局或试打局，逐手检查差异。
-
-### AI 对局常用操作
-
-| 目的 | 操作 |
+| Top-left menu | What you can do |
 | --- | --- |
-| 定位 | 点左上局数选局，点右侧牌谱跳到一墩或某一手。拖动底部时间轴也可定位。 |
-| 播放 | 空格播放或暂停，左右键逐手，上下键逐墩，Home 回到亮主，End 看结算，F 全屏。 |
-| 换视角 | 右上角选全知或甲乙丙丁。点击座位查看余牌。单人视角隐藏其他座位的手牌、候选和未见的底牌。 |
-| 试一手 | 选中已经打出的一手，点「改打」或「自选牌」。裁判按原局重新执行到该步，再由 AI 打完本局。甩牌可能失败。 |
-| 留笔记 | 按 B，输入想法，或留空保存书签。点击已有笔记能跳回原局。浏览器收藏本地服务的地址也会记住局次、步骤和视角。 |
-| 保存与分享 | 导出 JSON 会保存原局的完整手牌、底牌、AI 候选和笔记。试打分支不会写入。导入的文件只供回看。 |
-| 生成新牌谱 | 点「新对局」，选择双方策略与种子。同一版本、相同阵容和种子可复现整场。 |
+| AI 对局 · AI Matches | Watch the AI play, inspect its candidates and replay a different move. |
+| 手动记牌 · [Record Game](http://127.0.0.1:18765/manual.html) | Enter your own hand and the public plays, then compare your decisions with the AI's. |
+| 游戏规则 · Rules | Search the Chinese rulebook or jump to a chapter. Enter advances to the next match and Esc closes the panel. Opening it pauses playback and preserves your selection. |
 
-**偏好分**用于同一决策内的候选排序，不能当作胜率。只展示前四项，领出时允许在「自选牌」尝试组合，跟牌时可输入候选表外的合法跟法。亮反与垫底可以回看，试打从出牌阶段开始。原局和试打共用同一副牌，差异只说明这副牌上的结果。
+For a preview without installing anything, open [web/index.html](web/index.html) from a local copy of the repository. The sample match, notes, rules and replay imports work offline. Creating matches, trying alternatives and rating a recorded game require the local server. Game data stays on your computer.
 
-## 训练与实测
+![Double Up replay showing the first trick, the four hands and three candidate plays](docs/replay.png)
 
-本次在 CPU 上用两轮策略自博弈训练了 64 个参数，共计 3,224,048 局，其中整场微调包括 44,544 场比赛。最终版在剩余手牌不超过 6 张时，按本座可见信息抽样 16 种可能的暗牌分配，比较候选打到结算的效果。
+## Record a game from your seat
 
-在预留的 2,000 对种子上，训练后的 AI 双人组赢了 3,506 / 4,000 场，整场胜率 **87.65%**。固定规则机器人赢了 494 场，胜率 **12.35%**。AI 胜率按种子配对重采样的 95% 区间为 86.70% 至 88.60%。尚未与真人或外部程序对战。详见[训练和对照报告](reports/README.md)。
+1. Set the level (3 through A), the final trump suit or no-trump, and the dealer. Enter the attackers' level to calculate advancement. You sit at the bottom, opposite your partner.
+2. Enter your 25 cards after the last burial. Click the same card twice for a pair. To explore, choose **填入示例手牌** to fill in a sample hand. You can also log declarations and kitty changes. If you buried the final kitty, enter those eight cards or choose them from all 33.
+3. Select **开始记牌**. Click your hand on your turn and the card grid on everyone else's turn. Press Enter or the confirm button. You see your remaining cards, the other players' card counts and the public plays. For a failed throw, select the forced lead first, then choose **甩错记录** to enter the returned cards and penalty.
+4. Click any recorded play or probability bar to revisit it. The arrow keys step through the game. You can undo, redo, correct a play or start a separate copy at that point. At the end, jump to the lowest-rated decision. Records are saved in this browser under **我的牌谱**. Import JSON on the page that exported it, since manual games and AI matches have different formats.
 
-## 开发与复现
+### How ratings work
 
-运行环境为 Python 3.10+ 与 C++17。Windows 构建使用 Visual Studio 的 MSVC x64 和 Windows SDK，启动脚本优先寻找用户主目录下的 Miniconda。项目自带训练权重和示例牌谱。编译产物位于本机 `build` 目录，不随 Git 分发。
+The engine uses the information available at the time of your decision. It samples 192 possible layouts of the hidden cards, respecting hand sizes and known voids. It plays out your move and up to four AI alternatives on those same layouts. If you entered the final kitty you buried, it compares that choice with the AI's selection from the same 33 cards. Earlier declarations and other players' actions are recorded without ratings.
+
+Defenders aim to keep the attackers below 80 points. Attackers aim to reach at least 80. The chart estimates the probability of achieving that goal in **this game**. It also reflects other players' intervening moves and simulation noise. These estimates have not been calibrated against human play.
+
+**Play rating = 100 − the percentage-point gap between your move and the best candidate tested.** If your move scores 62% and the best candidate scores 70%, your rating is 92. A rating of 100 means no tested move scored higher. Forced plays are excluded from the average.
+
+## Explore an AI match
+
+The default match uses seed 42. Seats A and C (甲丙) use the trained AI. B and D (乙丁) use the fixed-rule baseline.
+
+### Try the last trick of game 5
+
+With the local server running, [jump to game 5, trick 16](http://127.0.0.1:18765/#seed=42&game=5&trick=16&play=1). A holds ♥5, two ♣5s, a pair of low jokers and a high joker. At level 5 in no-trump, the pair of ♣5s and the low jokers form a tractor. The original six-card throw captures the kitty at 8×. Choose **改打** next to the single ♣5 to try leading it instead.
+
+| Lead | Kitty bonus | Final score | A and C advance |
+| --- | ---: | ---: | --- |
+| All six trumps | 40 × 8 | 435 | 7 → 10 |
+| Single ♣5 | 40 × 4 | 275 | 7 → 10 |
+
+Both lines collect 115 points in tricks. The kitty changes the score by 160 points, yet both teams' final levels are the same because 10 is a mandatory stop.
+
+### Replay controls
+
+| Task | Controls |
+| --- | --- |
+| Navigate | Choose a game at the top left, click a play in the right panel or drag the timeline. |
+| Play back | Space toggles playback. Left and right move one play. Up and down move one trick. Home returns to declarations, End shows scoring and F toggles full screen. |
+| Change seats | Use the perspective menu at the top right. A single-seat view hides other hands, private candidates and unseen kitty cards. Click a seat to inspect its remaining cards. |
+| Try an alternative | Choose **改打** for a listed move or **自选牌** to select your own. The engine checks legality and lets the AI finish the game. A throw may fail. Switch between the original and alternative to compare. |
+| Take notes | Press B. Save an empty note for a bookmark. A browser bookmark for the original game also preserves the position and perspective. |
+| Save or share | **导出** exports the original match with all hands, kitty cards, AI candidates and notes. Alternative lines are excluded. Imported matches are view-only. |
+| Start a match | Choose **新对局**, select policies for both teams and enter a seed. The same version, policies and seed reproduce the match. |
+
+The AI's **preference scores** rank up to four candidates for the current decision. They do not measure win probability. You can try other legal plays after the declaration and burial phases. The comparison shows what happened on this particular deal.
+
+## Training and evaluation
+
+Two rounds of CPU self-play trained 64 policy parameters across **3,224,048 games**, including 44,544 complete matches during fine-tuning. With six or fewer cards left, the policy compares candidate plays across 16 hidden-card layouts sampled from information available to that seat.
+
+Across 2,000 held-out seeds with seats swapped, the trained team won **3,506 of 4,000 matches (87.65%)**. The fixed-rule team won 494 (12.35%). A paired bootstrap over seeds gives a 95% interval of 86.70% to 88.60% for the trained team. Human players and external engines have yet to be tested. See the [training report](reports/README.md) for raw results and reproduction commands.
+
+## Development
+
+The engine uses C++17. The launcher tries Miniconda in your home directory first, then `python` on your `PATH`. Compiled files go in `build/`. From the repository root, run the following commands to rebuild, test and launch the server.
 
 ```powershell
 ./build.ps1 all
@@ -66,14 +80,18 @@ python -m unittest discover -s tests -v
 python review.py
 ```
 
-可选界面回归测试为 `python tests/manual_ui.py` 和 `python tests/ui_smoke.py`，使用 Playwright 和它的 Chromium。只运行牌桌、训练和评测时，Python 标准库即可。
+The optional browser tests, `python tests/manual_ui.py` and `python tests/ui_smoke.py`, require Playwright and its Chromium browser. The application, training and evaluation use only the Python standard library and the local C++ executables.
 
-| 文件 | 用途 |
+Code, command-line output and engine messages use English. Simplified Chinese display text lives in `web/locales/`. After editing [the Chinese rules](RULES.zh-CN.md), run `python tools/build_rules.py` to refresh the offline rulebook and update the [English rules](RULES.md) to match.
+
+| Files | Purpose |
 | --- | --- |
-| `src/deal.cpp` | 发牌时序、定庄、反主、动态规划垫底、同时抢反底 |
-| `src/rules.cpp` | 牌序、领出、自动分组、跟牌义务、判胜和抠底倍数 |
-| `src/engine.cpp` | 整场推进、独立校验、计分、日志与改打 |
-| `src/strategy.cpp`、`src/search.cpp` | 按座位评分与残局推演 |
-| `src/manual.cpp`、`src/estimate.cpp`、`src/simulate.h` | 单人视角记牌校验、暗牌抽样和逐手评分 |
-| `src/main.cpp`、`train.py` | 并行自博弈、模型快照、换边评测与置信区间 |
-| `review.py`、`web/` | 本地服务与牌谱播放器 |
+| `src/deal.cpp` | Dealing, declarations, kitty burial and simultaneous challenges |
+| `src/rules.cpp` | Ranking, grouping, following suit, trick winners and kitty multipliers |
+| `src/engine.cpp` | Match progression, validation, scoring, logs and alternative plays |
+| `src/strategy.cpp`, `src/search.cpp` | Candidate ranking and endgame search |
+| `src/manual.cpp`, `src/estimate.cpp`, `src/simulate.h` | Single-seat validation, hidden-card sampling and decision ratings |
+| `src/main.cpp`, `train.py` | Parallel self-play, checkpoints, seat-swapped evaluation and confidence intervals |
+| `review.py`, `web/` | Local server and replay interface |
+
+Released under the [MIT License](LICENSE).

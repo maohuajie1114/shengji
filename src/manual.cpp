@@ -36,7 +36,7 @@ struct Reader {
     int index=-1;
     int number(int low,int high) {
         int n;
-        require(bool(in>>n) && n>=low && n<=high,"记录缺少字段或数值超出范围。",index);
+        require(bool(in>>n) && n>=low && n<=high,"A field is missing or out of range.",index);
         return n;
     }
     Cards cards(int limit) {
@@ -45,7 +45,7 @@ struct Reader {
         Counts count{};
         for(int j=0;j<n;++j) {
             int c=number(0,53);
-            require(++count[c]<=2,"同一牌面最多有两张。",index);
+            require(++count[c]<=2,"There are only two copies of each card.",index);
             a.push_back(c);
         }
         std::sort(a.begin(),a.end());
@@ -60,25 +60,25 @@ struct Reader {
         g.target=number(-2,99);
         g.hand=cards(25);
         g.kitty=cards(8);
-        require(g.hand.size()==25,"请录入垫底结束后的 25 张手牌。");
+        require(g.hand.size()==25,"Enter your 25 cards after the final burial.");
         require(g.kitty.empty() || (g.owner==0 && g.kitty.size()==8),
-                "仅当你最后垫底时，才可记录这 8 张底牌。");
+                "Only the final owner can record the eight kitty cards.");
         for(auto& shown:g.shown) {
             shown=cards(25);
-            for(int c:shown) require(rank(c)==g.levels[g.dealer%2] || c>=52,"公开亮牌只能是级牌或大小王。");
+            for(int c:shown) require(rank(c)==g.levels[g.dealer%2] || c>=52,"Only level cards and jokers can be shown.");
         }
         int n=number(0,100);
-        require(g.target<n,"没有这一步的记录。");
-        require(g.target!=-2 || (g.owner==0 && g.kitty.size()==8),"评价垫底需要你最后垫下的 8 张牌。");
+        require(g.target<n,"No play was recorded at that step.");
+        require(g.target!=-2 || (g.owner==0 && g.kitty.size()==8),"Enter the eight cards you buried to rate that decision.");
         for(index=0;index<n;++index) {
             Move m{number(0,3),cards(25),cards(25),number(0,125)};
-            require(!m.cards.empty(),"请选择实际打出的牌。",index);
+            require(!m.cards.empty(),"Select the cards actually played.",index);
             require((m.penalty==0)==m.attempt.empty() && m.penalty%5==0,
-                    "甩错时需同时记录原尝试、实际出牌和每张 5 分的罚分。",index);
+                    "Record the attempted throw, the actual play and a penalty of five points per beaten card.",index);
             g.moves.push_back(std::move(m));
         }
         in>>std::ws;
-        require(in.eof(),"记录包含多余字段。");
+        require(in.eof(),"Unexpected fields in the record.");
         return g;
     }
 };
@@ -105,7 +105,7 @@ struct Audit {
         minimum[0]=g.hand;
         unknown.fill(2);
         for(int c:g.hand) --unknown[c];
-        for(int c:g.kitty) require(--unknown[c]>=0,"手牌和底牌合计含有超过两张的同牌。");
+        for(int c:g.kitty) require(--unknown[c]>=0,"The hand and kitty contain more than two copies of a card.");
         std::array<Counts,4> held{}, played{};
         for(int i=0;i<int(g.moves.size());++i) {
             auto& m=g.moves[i];
@@ -116,12 +116,12 @@ struct Audit {
             for(int c:m.submitted()) ++before[c];
             for(int c=0;c<54;++c) {
                 while(held[s][c]<std::max(before[c],played[s][c])) {
-                    require(--unknown[c]>=0,"这张牌与手牌、已知底牌或其他出牌重复，整副牌只有两张。",i);
+                    require(--unknown[c]>=0,"Both copies of this card are already accounted for in the hand, kitty or previous plays.",i);
                     minimum[s].push_back(c);
                     ++held[s][c];
                 }
             }
-            require(minimum[s].size()<=25,"该座位累计使用的牌超过 25 张，请检查甩牌和实出记录。",i);
+            require(minimum[s].size()<=25,"This seat has used more than 25 cards. Check the attempted throws and actual plays.",i);
         }
     }
 
@@ -138,7 +138,7 @@ struct Audit {
                 for(int d=0;d<5;++d) door[d]|=!pub.voids[s][d];
             }
             for(int d=0;d<5;++d) if(door[d]) needed-=free[d];
-            require(needed<=0,"按记录的缺门情况，余牌已无法分给各家，请核对本墩跟牌。",i);
+            require(needed<=0,"The remaining cards cannot satisfy the recorded voids. Check who followed suit.",i);
         }
     }
 
@@ -146,15 +146,15 @@ struct Audit {
         const auto& a=m.submitted();
         auto groups=r.groups(a);
         if(groups.size()==1) {
-            require(!m.penalty,"单张、单对或一组拖拉机不能记为甩错。",i);
+            require(!m.penalty,"A single, a pair or one tractor cannot be a failed throw.",i);
             return;
         }
         auto forced=r.resolve(a,minimum,m.seat);
         if(!m.penalty) {
-            require(forced.penalty==0,"此甩牌可被其他座位当时持有的牌压过，请记录实际出牌和罚分。",i);
+            require(forced.penalty==0,"A player could beat this throw. Record the forced play and penalty.",i);
             return;
         }
-        require(forced.penalty<=m.penalty,"按已知牌张计算，甩错罚分过低。",i);
+        require(forced.penalty<=m.penalty,"The known cards imply a higher throw penalty.",i);
         // For each possible broken group, bound the cards needed to beat it
         // by the seat's free slots. At a full game these bounds are exact.
         int d=r.door(a.front());
@@ -188,16 +188,16 @@ struct Audit {
                 }
             }
             if(group.cards==m.cards) {
-                require(possible,"没有可能压过实出组的同门牌，请检查甩牌。",i);
+                require(possible,"No remaining cards of the same suit can beat this group. Check the throw.",i);
                 required=found=true;
             }
             if(!found) {
-                require(!required,"有更小的被破组，请核对实际领出的牌。",i);
+                require(!required,"A smaller group was beaten. Check the actual lead.",i);
             } else if(required) sums<<=n;
             else if(possible) sums|=sums<<n;
         }
-        require(found,"甩错后只能打出自动分组中的一组。",i);
-        require((sums&(1u<<(m.penalty/5)))!=0,"甩错罚分与可以被压过的组不符，请核对实际出牌。",i);
+        require(found,"A failed throw must lead exactly one of the original groups.",i);
+        require((sums&(1u<<(m.penalty/5)))!=0,"The penalty does not match the groups that can be beaten. Check the play.",i);
     }
 };
 
@@ -218,19 +218,19 @@ State analyze(const Policy& policy,const Game& game) {
     for(int i=0;i<int(game.moves.size());++i) {
         const auto& m=game.moves[i];
         int s=m.seat;
-        require(st.turn!=-1,"本局已经结束。",i);
-        require(s==st.turn,"座位顺序有误，请按上墩赢家和逆时针顺序记录。",i);
-        require(int(m.submitted().size())<=st.remaining[s],"出牌张数超过该座位的余牌。",i);
-        require(i%4==0 || m.attempt.empty(),"跟牌不能记为甩错。",i);
+        require(st.turn!=-1,"This game is over.",i);
+        require(s==st.turn,"Wrong turn. The previous winner leads and play continues counterclockwise.",i);
+        require(int(m.submitted().size())<=st.remaining[s],"This seat does not have that many cards left.",i);
+        require(i%4==0 || m.attempt.empty(),"Only a lead can be a failed throw.",i);
         if(i%4==0) t={s,s,{},{}};
-        if(!t.led.empty()) require(m.cards.size()==t.led.size(),"跟牌张数须与首家实际打出的张数相同。",i);
-        for(int c:m.submitted()) require(!pub.voids[s][r.door(c)],"这个座位此前已缺门，请核对前面的跟牌。",i);
+        if(!t.led.empty()) require(m.cards.size()==t.led.size(),"Follow with the same number of cards as the actual lead.",i);
+        for(int c:m.submitted()) require(!pub.voids[s][r.door(c)],"This seat was already void in that suit. Check earlier plays.",i);
         auto& hand=audit.minimum[s];
         require(r.legal(hand,m.submitted(),t.led),t.led.empty()?
-            "首出必须为同一门，且只能使用该座位的手牌。":
-            "本手与持牌或跟牌义务不符，须跟足同门牌，并优先匹配拖拉机和对子。",i);
+            "Lead one suit using only cards in this hand.":
+            "Illegal play. Follow suit and match tractors and pairs when possible.",i);
         if(i==game.target) {
-            require(s==0,"只能评价自己的出牌。",i);
+            require(s==0,"Only your own plays can be rated.",i);
             // No audit holdings or subsequent observations can enter estimate.
             st.assessment=estimate(policy,r,pub,t,0,own,game.kitty,m.submitted());
         }
@@ -246,7 +246,7 @@ State analyze(const Policy& policy,const Game& game) {
         int door=r.door(t.led.front());
         for(int c:m.cards) {
             auto it=std::find(hand.begin(),hand.end(),c);
-            require(it!=hand.end(),"实际打出的牌不在该座位手中。",i);
+            require(it!=hand.end(),"This seat does not hold the card played.",i);
             hand.erase(it);
             if(!s) own.erase(std::find(own.begin(),own.end(),c));
             if(r.door(c)!=door) pub.voids[s][door]=true;
@@ -320,9 +320,9 @@ void write(std::ostream& o, const State& state) {
 Policy policyFromFile(const char* path) {
     Policy p;
     std::ifstream in(path);
-    require(bool(in>>p.samples) && p.samples>=0 && p.samples<=128,"无法读取出牌模型。");
-    for(double& w:p.w) require(bool(in>>w) && std::isfinite(w) && std::abs(w)<=10,"模型参数无效。");
-    if(p.samples) require(bool(in>>p.depth) && p.depth>=2 && p.depth<=maxDepth,"模型推演配置无效。");
+    require(bool(in>>p.samples) && p.samples>=0 && p.samples<=128,"Could not read the policy model.");
+    for(double& w:p.w) require(bool(in>>w) && std::isfinite(w) && std::abs(w)<=10,"Invalid model parameters.");
+    if(p.samples) require(bool(in>>p.depth) && p.depth>=2 && p.depth<=maxDepth,"Invalid search settings.");
     return p;
 }
 } // namespace du::manual
@@ -331,7 +331,7 @@ Policy policyFromFile(const char* path) {
 int main(int argc,char** argv) {
     using namespace du::manual;
     try {
-        require(argc==2,"缺少模型路径。");
+        require(argc==2,"Missing model path.");
         std::string line;
         std::getline(std::cin,line);
         std::istringstream in(line);
@@ -340,9 +340,9 @@ int main(int argc,char** argv) {
     } catch(const Error& e) {
         std::cout<<"{\"error\":\""<<e.message<<"\",\"index\":"<<e.index<<"}\n";
     } catch(const std::invalid_argument&) {
-        std::cout<<"{\"error\":\"无法按当前牌张和缺门情况推演，请核对记录。\",\"index\":-1}\n";
+        std::cout<<"{\"error\":\"The known cards and voids prevent simulation. Check the record.\",\"index\":-1}\n";
     } catch(const std::exception&) {
-        std::cout<<"{\"error\":\"分析失败，请检查模型和输入文件。\",\"index\":-1}\n";
+        std::cout<<"{\"error\":\"Analysis failed. Check the model and input file.\",\"index\":-1}\n";
     }
 }
 #endif

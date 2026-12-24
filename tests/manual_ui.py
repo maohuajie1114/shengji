@@ -9,16 +9,18 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import review
+from ui_text import RECORD, SITE
 
 
 def check_navigation(page,current):
     nav=page.locator('header nav.modeNav')
+    current=SITE['shell'][current]
     assert nav.locator('[aria-current="page"]').inner_text()==current
-    assert nav.locator('a').inner_text()==('手动记牌' if current=='AI 对局' else 'AI 对局')
-    ai=nav.get_by_text('AI 对局',exact=True)
-    manual=nav.get_by_text('手动记牌',exact=True)
+    assert nav.locator('a').inner_text()==(SITE['shell']['Record Game'] if current==SITE['shell']['AI Matches'] else SITE['shell']['AI Matches'])
+    ai=nav.get_by_text(SITE['shell']['AI Matches'],exact=True)
+    manual=nav.get_by_text(SITE['shell']['Record Game'],exact=True)
     rules=nav.locator('button#openRules')
-    assert rules.inner_text().strip() in ('游戏规则','规则')
+    assert rules.inner_text().strip() ==SITE['shell']['Rules']
     boxes=[item.bounding_box() for item in (ai,manual,rules)]
     assert all(boxes),boxes
     assert boxes[0]['x']<page.viewport_size['width']/2 and boxes[0]['y']<100,boxes
@@ -35,11 +37,12 @@ def check_rulebook(page):
         book.locator('select').select_option('6')
         assert book.locator('article').evaluate('node=>node.scrollTop>0')
         book.locator('select').select_option('0')
-    book.locator('[data-topic="跟牌顺序"]').click()
+    book.locator('[data-topic]').nth(2).click()
     assert book.locator('article').evaluate('node=>node.scrollTop>0')
     search=book.locator('input[type=search]')
-    search.fill('抠底')
-    book.locator('mark:visible',has_text='抠底').first.wait_for()
+    term=SITE['rules']['shortcut'][4]['topic']
+    search.fill(term)
+    book.locator('mark:visible',has_text=term).first.wait_for()
     search.press('Enter')
     assert book.locator('[role="status"]').inner_text().startswith('2 /')
     book.screenshot(path=ROOT/'build'/f"search-{page.viewport_size['width']}.png")
@@ -67,21 +70,21 @@ def run(browser,address):
         assert rect['height']+rect['y']<=page.viewport_size['height'],(name,rect,page.viewport_size)
     page.goto(address)
     page.locator('.seat').first.wait_for()
-    check_navigation(page,'AI 对局')
+    check_navigation(page,'AI Matches')
     click('next')
     position=page.locator('#cursor').input_value()
     width(390,844)
-    check_navigation(page,'AI 对局')
+    check_navigation(page,'AI Matches')
     check_rulebook(page)
     assert page.locator('#cursor').input_value()==position
     page.locator('nav.modeNav a').click()
     button('level',7).wait_for()
-    check_navigation(page,'手动记牌')
+    check_navigation(page,'Record Game')
     width(1440,900)
-    check_navigation(page,'手动记牌')
+    check_navigation(page,'Record Game')
     page.locator('nav.modeNav a').click()
     page.locator('.seat').first.wait_for()
-    check_navigation(page,'AI 对局')
+    check_navigation(page,'AI Matches')
     page.locator('nav.modeNav a').click()
     click('level',7)
     click('trump',-1)
@@ -107,6 +110,12 @@ def run(browser,address):
     click('play')
     button('hand',23).wait_for()
     assert page.locator('.hand .tile').count()==25
+    # We hold hearts. Trying to discard a spade must show the local-language error.
+    click('hand',12)
+    click('play')
+    invalid = 'Illegal play. Follow suit and match tractors and pairs when possible.'
+    page.locator('#error',has_text=SITE['errors'][invalid]).wait_for()
+    click('clear')
     click('hand',23)
     check_rulebook(page)
     assert page.locator('.hand .tile.selected[data-i="23"]').count()==1
@@ -153,7 +162,7 @@ def run(browser,address):
     for c in [53,53,52,13,13,22,22,18]:
         click('pChoose',c)
     click('pAccept')
-    page.locator('#modalTitle',has_text='8 张').wait_for()
+    page.locator('#modalTitle',has_text=RECORD['auction']['buryKitty']).wait_for()
     for c in [53,53,52,13,13,22,22,18]:
         click('pChoose',c)
     click('pAccept')
@@ -161,7 +170,7 @@ def run(browser,address):
     shot('manual-kitty')
     click('start')
     page.locator('.grade').wait_for()
-    assert '垫底' in page.locator('#report').inner_text()
+    assert RECORD['report']['burialScore'] in page.locator('#report').inner_text()
     click('library')
     assert page.locator('.libraryRow').count()>=2
     click('close')
@@ -181,14 +190,14 @@ def run(browser,address):
     page.set_input_files('#sourceFile',dest)
     page.locator('.finalScore').wait_for()
     assert str(original['score']) in page.locator('.finalScore').inner_text()
-    page.locator('.note',has_text='平均').first.wait_for()
+    page.locator('.note button[data-do="jump"]').wait_for()
     assert page.locator('.trend button').count()==len(original['tricks'])
     shot('manual-end')
-    page.locator('.note button',has_text='回看最低分').click()
+    page.locator('.note button[data-do="jump"]').click()
     button('latest').wait_for()
-    assert page.locator('.moveRow.focus .who').inner_text()=='我'
+    assert page.locator('.moveRow.focus .who').inner_text()==RECORD['seats']['self']
     assert page.locator('.finalScore').count()==0
-    assert page.locator('.moveRow',has_text='待回放').count()>0
+    assert page.locator('.moveRow',has_text=RECORD['history']['hidden']).count()>0
     click('latest')
     page.locator('.finalScore').wait_for()
     assert not errors,errors

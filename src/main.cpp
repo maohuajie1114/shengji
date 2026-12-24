@@ -38,9 +38,9 @@ Policy load(const std::string& name) {
     return readPolicy(input);
 }
 std::string label(const std::string& id) {
-    if(id=="random") return "随机";
-    if(id=="base") return "规则基线";
-    return "自博弈 AI";
+    if(id=="random") return "random";
+    if(id=="base") return "base";
+    return "ai";
 }
 
 Outcome duel(const Duel& d, uint64_t seed, const std::string& mode, int pair) {

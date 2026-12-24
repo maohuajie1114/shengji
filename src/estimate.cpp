@@ -13,13 +13,13 @@ using Belief = simulation::Belief<25>;
 // capacities and public voids, even when only one assignment is possible.
 std::unique_ptr<Belief> prepare(const Rules& r,const Public& pub,const Trick& t,
                                 int seat,const Cards& hand,const Cards& known,int samples) {
-    if(samples<2 || samples>4096) throw std::invalid_argument("抽样次数超出范围。");
+    if(samples<2 || samples>4096) throw std::invalid_argument("Sample count out of range.");
     if(seat<0 || seat>3 || pub.dealer<0 || pub.dealer>3 || pub.owner< -1 || pub.owner>3 ||
        t.leader<0 || t.leader>3 || t.winner<0 || t.winner>3 ||
        (seat==t.leader)!=t.led.empty() || t.best.size()!=t.led.size() || t.led.size()>hand.size())
-        throw std::invalid_argument("座位或当前墩信息不完整。");
+        throw std::invalid_argument("Missing seat or trick information.");
     auto verify=[](const Cards& cards) {
-        for(int c:cards) if(c<0 || c>=54) throw std::invalid_argument("牌面编号无效。");
+        for(int c:cards) if(c<0 || c>=54) throw std::invalid_argument("Invalid card ID.");
     };
     verify(hand);
     verify(known);
@@ -27,12 +27,12 @@ std::unique_ptr<Belief> prepare(const Rules& r,const Public& pub,const Trick& t,
     verify(t.best);
     for(auto& shown:pub.shown) verify(shown);
     for(int n:pub.seen) if(n<0 || n>2)
-        throw std::invalid_argument("已出牌的同一牌面不能超过两张。");
+        throw std::invalid_argument("At most two copies of each card can be played.");
     for(int c:hand) if(pub.voids[seat][r.door(c)])
-        throw std::invalid_argument("当前手牌与已记录的缺门矛盾。");
+        throw std::invalid_argument("The hand conflicts with a previously recorded void.");
     auto distribution=std::make_unique<Belief>();
     if(!distribution->build(r,pub,t,seat,hand,known))
-        throw std::invalid_argument("手牌、已出牌、已知底牌或缺门信息存在冲突，无法分配剩余牌。");
+        throw std::invalid_argument("The known cards and voids do not allow a valid deal.");
     return distribution;
 }
 
@@ -72,7 +72,7 @@ void evaluate(Estimate& result,const Belief& distribution,Hands& hands,Cards& ki
 Estimate estimate(const Policy& policy,const Rules& r,const Public& pub,const Trick& t,int seat,
                   const Cards& hand,const Cards& knownKitty,const Cards& attempt,int samples) {
     auto belief=prepare(r,pub,t,seat,hand,knownKitty,samples);
-    if(!r.legal(hand,attempt,t.led)) throw std::invalid_argument("待评估的出牌不符合本墩规则。");
+    if(!r.legal(hand,attempt,t.led)) throw std::invalid_argument("The play to evaluate is illegal for this trick.");
     Rng aiRng(belief->key);
     const auto ai=choose(policy,r,pub,t,seat,hand,knownKitty,aiRng,true);
     Estimate result{samples,false,0.,0.,{}};
@@ -106,7 +106,7 @@ Estimate estimate(const Policy& policy,const Rules& r,const Public& pub,const Tr
 Estimate estimateBurial(const Policy& policy,const Rules& r,const Public& pub,
                         const Cards& hand,const Cards& kitty,int samples) {
     if(pub.owner<0 || pub.owner>3 || hand.size()!=25 || kitty.size()!=8)
-        throw std::invalid_argument("垫底评估需要最终垫底人、25 张手牌和 8 张已知底牌。");
+        throw std::invalid_argument("Burial evaluation requires the final owner, 25 cards in hand and 8 known kitty cards.");
     const int seat=pub.owner;
     const bool attacking=((seat^pub.dealer)&1)!=0;
     // Nobody has played yet. Use the owner as the observer when sampling,

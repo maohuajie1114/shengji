@@ -3,7 +3,8 @@
 const $ = s => document.querySelector(s);
 const byId = id => document.getElementById(id);
 const E = Replay;
-const players = ['甲','乙','丙','丁'], teams = ['甲丙','乙丁'];
+const M = MatchText;
+const {players,teams} = M;
 const positions = ['south','east','north','west'];
 const icons = {
   mark:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z',
@@ -34,18 +35,21 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.datase
 
 const online=/^https?:$/.test(location.protocol);
 let record, game, frames, frame, index=0, cursor=0, view=-1;
-let source='离线示例', config, fork, timer, toastTimer, busy=false;
+let source=M.source.offline, config, fork, timer, toastTimer, busy=false;
 const escapeText = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rank=n=>({11:'J',12:'Q',13:'K',14:'A',15:'过 A'})[n]||n;
+const rank=n=>({11:'J',12:'Q',13:'K',14:'A',15:M.result.pastAce})[n]||n;
 const signed=n=>n>0?'+'+n:String(n);
 const numeral=n=>String(n).padStart(2,'0');
-const name=s=>players[s]||'全桌';
-const policy=s=>escapeText(record.players[s]);
-const scoreLabel=s=>s<=0?'大光':s<40?'小光':s<80?'守庄':s<120?'上庄':'上庄升级';
+const name=s=>players[s]||M.table.all;
+// Earlier JSON files store display names. Current records store stable policy IDs.
+const policyName=value=>Object.hasOwn(M.policies,value)?M.policies[value]:value;
+const policy=s=>escapeText(policyName(record.players[s]));
+const scoreLabel=s=>s<=0?M.result.shutout:s<40?M.result.nearShutout:s<80?M.result.defended:
+  s<120?M.result.takeover:M.result.advance;
 const position=s=>positions[(s-Math.max(view,0)+4)%4];
 function pip(s) {return `<svg class="pip" aria-hidden="true"><use href="#s${s}"/></svg>`;}
 function cardName(c) {
-  return c>=52 ? ['小王','大王'][c-52] : ['黑桃','红桃','梅花','方块'][E.suit(c)]+rank(E.rank(c));
+  return c>=52 ? M.cards.jokers[c-52] : M.cards.suits[E.suit(c)]+rank(E.rank(c));
 }
 function short(cs,limit=10) {
   const visible=cs.slice(0,limit).map(c=>`<b class="s${E.suit(c)} c${c}">${c>=52?cardName(c):pip(E.suit(c))+rank(E.rank(c))}</b>`).join('');
@@ -53,8 +57,8 @@ function short(cs,limit=10) {
   return `<span class="short" title="${cs.map(cardName).join(' ')}">${visible}${more}</span>`;
 }
 function trumpLabel(f) {
-  if (!f.knownTrump) return '待定';
-  if (f.trump<0) return '无主 '+rank(f.level);
+  if (!f.knownTrump) return M.cards.pending;
+  if (f.trump<0) return message(M.cards.noTrumpLevel,{level:rank(f.level)});
   return `<span class="s${f.trump}">${pip(f.trump)}${rank(f.level)}</span>`;
 }
 function fan(cs,{gap=false,cap=33}={}) {
@@ -74,11 +78,11 @@ function seatBadge(s,extra='') {
 }
 function renderStatus() {
   const f=frame;
-  byId('gameLabel').innerHTML=`第 ${index+1} 局 <small>/ ${record.games.length}</small>${icon('down')}`;
+  byId('gameLabel').innerHTML=`${message(M.table.game,{game:index+1})} <small>/ ${record.games.length}</small>${icon('down')}`;
   byId('levels').innerHTML=game.levels.map((v,i)=>
     `<span class="level team${i}"><i></i>${teams[i]}<b>${rank(v)}</b></span>`).join('');
-  byId('trump').innerHTML=`主牌 <b>${trumpLabel(f)}</b>`;
-  byId('source').textContent=source+' · 种子 '+record.seed;
+  byId('trump').innerHTML=`${M.cards.trump} <b>${trumpLabel(f)}</b>`;
+  byId('source').textContent=message(M.source.label,{source,seed:record.seed});
   $('[data-do="gamePrev"]').disabled=index===0;
   $('[data-do="gameNext"]').disabled=index===record.games.length-1;
 }
@@ -97,9 +101,9 @@ function seat(s) {
   const wrap=pos==='south' && cards.length>14 || pos==='north' && cards.length>25;
   const split=Math.ceil(cards.length/2);
   const halves=wrap?fan(cards.slice(0,split),{gap:true})+fan(cards.slice(split),{gap:true}):'';
-  return `<button class="seat ${pos} ${open?'':'closed'} ${cards.length>25?'pickup':''}" data-do="hand" data-i="${s}" title="${name(s)} · ${open?'查看手牌':'手牌不可见'}">
+  return `<button class="seat ${pos} ${open?'':'closed'} ${cards.length>25?'pickup':''}" data-do="hand" data-i="${s}" title="${name(s)} · ${open?M.table.showHand:M.table.hiddenHand}">
     <span class="nameplate">${seatBadge(s)}<span class="policy">${policy(s)}</span>
-      ${f.dealer===s?'<strong>庄</strong>':''}<small>${cards.length} 张</small></span>
+      ${f.dealer===s?`<strong>${M.table.dealer}</strong>`:''}<small>${message(M.cards.count,{count:cards.length})}</small></span>
     <span class="hand ${wrap?'wide':''}">${body}</span>
     ${wrap?`<span class="hand narrow">${halves}</span>`:''}</button>`;
 }
@@ -107,27 +111,34 @@ function middle() {
   const f=frame;
   if(f.phase==='end') {
     const final=game.nextLevels.indexOf(15);
+    const [first,second]=game.nextLevels.map((l,i)=>message(M.result.levels,{
+      team:teams[i],previous:rank(game.levels[i]),next:rank(l)
+    }));
+    const kitty=message(game.multiplier?M.result.kittyWon:M.result.kittyHeld,{
+      points:E.points(game.kitty),multiplier:game.multiplier,bonus:game.bonus
+    });
     return `<div class="result">
-      <div>第 ${index+1} 局结算</div><h2>${teams[(game.dealer%2)^(game.score>=80?1:0)]} · ${scoreLabel(game.score)}</h2>
-      <div class="finalScore">${game.score}<small> 分</small></div>
-      <p>底牌 ${E.points(game.kitty)} 分${game.multiplier?` × ${game.multiplier} = ${game.bonus} 分`:' · 庄家方守底'}</p>
+      <div>${message(M.result.game,{game:index+1})}</div><h2>${teams[(game.dealer%2)^(game.score>=80?1:0)]} · ${scoreLabel(game.score)}</h2>
+      <div class="finalScore">${game.score}<small> ${M.cards.unit}</small></div>
+      <p>${kitty}</p>
       ${fan(E.sorted(f,game.kitty))}
-      <p>${game.nextLevels.map((l,i)=>`${teams[i]}　${rank(game.levels[i])} → ${rank(l)}`).join('　　 ')}</p>
-      ${final>=0?`<b>${teams[final]}方升过 A，赢得整场</b>`:
-        fork?.active?'<button data-do="original">返回原局</button>':'<button data-do="gameNext">进入下一局 '+icon('right')+'</button>'}
+      <p>${message(M.result.levelComparison,{first,second})}</p>
+      ${final>=0?`<b>${message(M.result.matchWinner,{team:teams[final]})}</b>`:
+        fork?.active?`<button data-do="original">${M.branch.back}</button>`:
+          `<button data-do="gameNext">${M.result.nextGame} ${icon('right')}</button>`}
     </div>`;
   }
   if(f.phase==='deal') {
     const e=f.event;
-    const label=f.old?'本轮作废':e.received<100?`已发 ${e.received} / 100 张`:'亮主与垫底';
+    const label=f.old?M.deal.cancelled:e.received<100?message(M.deal.progress,{count:e.received}):M.deal.title;
     return `<div class="deal">
       <div>${label}</div><h2>${name(e.seat)} · ${E.events[e.type]}</h2>
       ${fan(e.cards.length===0&&['take','bury'].includes(e.type)?Array(8).fill(-1):e.cards)}
     </div>`;
   }
-  return `<div class="center"><b>第 ${f.ti+1} 墩</b><span>本墩 ${f.pot} 分</span></div>`+
+  return `<div class="center"><b>${message(M.table.trick,{trick:f.ti+1})}</b><span>${message(M.table.trickPoints,{points:f.pot})}</span></div>`+
     f.plays.map((p,i)=>{
-      const won=f.winner===p.seat, flag=won?icon('crown')+'收墩':p.penalty?'甩错':i===0?'领出':'';
+      const won=f.winner===p.seat, flag=won?icon('crown')+M.table.won:p.penalty?M.table.failedThrow:i===0?M.table.lead:'';
       return `<button class="played ${position(p.seat)} ${won?'won':''}" data-do="move" data-i="${i}"
         title="${name(p.seat)} · ${p.cards.map(cardName).join(' ')}">
         ${fan(E.sorted(f,p.cards),{cap:6})}${flag?`<span class="flag">${flag}</span>`:''}</button>`;
@@ -140,11 +151,11 @@ function renderTable() {
   const meter=Math.max(0,Math.min(100,score/target*100));
   const canSee=!!f.kitty?.length;
   const scoreBox=`<div class="gauge">
-    <div>${teams[(f.dealer%2)^1]} · 抓分</div>
+    <div>${teams[(f.dealer%2)^1]} · ${M.table.attack}</div>
     <div class="amount"><b>${score}</b><span>/ ${target}</span></div>
     <div class="meter"><i style="width:${meter}%"></i></div></div>`;
   const kitty=`<button data-do="kitty" class="kitty" ${canSee?'':'disabled'}>
-    ${icon(canSee?'cards':'lock')}底牌${canSee?icon('right'):''}</button>`;
+    ${icon(canSee?'cards':'lock')}${M.table.kitty}${canSee?icon('right'):''}</button>`;
   byId('felt').innerHTML=scoreBox+kitty+
     (f.phase==='end'?'':[0,1,2,3].map(seat).join(''))+middle();
   fitHands();
@@ -170,32 +181,32 @@ function jumpBtn(i,body,classes='') {
 function renderLog() {
   const n=game.events.length,f=frame;
   let html='';
-  if(n) html+=jumpBtn(0,icon('cards')+'亮主与垫底'+icon(f.phase==='deal'?'down':'right'),'summary setup');
+  if(n) html+=jumpBtn(0,icon('cards')+M.deal.title+icon(f.phase==='deal'?'down':'right'),'summary setup');
   if(f.phase==='deal') {
     game.events.forEach((e,i)=>{
       const unseen=view!==-1 && i>cursor;
       const hidden=e.seat!==view && view!==-1 && ['take','bury'].includes(e.type);
-      html+=jumpBtn(i,unseen?'待回放':seatBadge(e.seat)+E.events[e.type]+
+      html+=jumpBtn(i,unseen?M.table.unseen:seatBadge(e.seat)+E.events[e.type]+
         (hidden?icon('lock'):short(e.cards,6)), 'action');
     });
   }
   game.tricks.forEach((t,ti)=>{
     const at=n+ti*4,here=f.ti===ti;
     const seen=at+3<=cursor || view===-1&&!here;
-    const result=seen?`<span class="outcome">${name(t.winner)} 收墩 <b>${t.points} 分</b></span>`:'';
-    const label=`<span class="stepNo">${numeral(ti+1)}</span>第 ${ti+1} 墩${result}${icon(here?'down':'right')}`;
+    const result=seen?`<span class="outcome">${name(t.winner)} ${M.table.won} <b>${message(M.cards.points,{points:t.points})}</b></span>`:'';
+    const label=`<span class="stepNo">${numeral(ti+1)}</span>${message(M.table.trick,{trick:ti+1})}${result}${icon(here?'down':'right')}`;
     html+=jumpBtn(at,label,'summary '+(here?'current':''));
     if(here) {
       t.plays.forEach((p,i)=>{
         const unseen=view!==-1 && at+i>cursor;
-        const tag=p.penalty?`<em>罚 ${p.penalty}</em>`:
-          seen && p.seat===t.winner?`<em class="winner">${icon('crown')}收墩</em>`:'';
-        html+=jumpBtn(at+i,`${seatBadge(p.seat)} <span>${i?'跟牌':'领出'}</span>${unseen?'待回放':short(p.cards,6)+tag}`,'action');
+        const tag=p.penalty?`<em>${message(M.table.penalty,{points:p.penalty})}</em>`:
+          seen && p.seat===t.winner?`<em class="winner">${icon('crown')}${M.table.won}</em>`:'';
+        html+=jumpBtn(at+i,`${seatBadge(p.seat)} <span>${i?M.table.follow:M.table.lead}</span>${unseen?M.table.unseen:short(p.cards,6)+tag}`,'action');
       });
     }
   });
-  const endLabel=f.phase==='end'||view===-1?`<b>${game.score} 分</b>`:'';
-  html+=jumpBtn(frames.length-1,icon('check')+'本局结算'+endLabel,'summary');
+  const endLabel=f.phase==='end'||view===-1?`<b>${message(M.cards.points,{points:game.score})}</b>`:'';
+  html+=jumpBtn(frames.length-1,icon('check')+M.table.summary+endLabel,'summary');
   byId('log').innerHTML=html;
   locate(false);
 }
@@ -208,63 +219,56 @@ function locate(force=true) {
 }
 function eventDetail(e) {
   const who=name(e.seat),action=E.events[e.type];
-  const trump=frame.trump===-1?'无主':['黑桃主','红桃主','梅花主','方块主'][frame.trump];
-  const desc={
-    show:`${who}亮出级牌，暂定${trump}。本局由${name(frame.dealer)}坐庄。`,
-    raise:`${who}补亮相同级牌，其他级牌对不能再反主。`,
-    counter:`${who}反主成功，改打${trump}。庄家和级别不变。`,
-    take:`${who}把 8 张底牌并入手牌，接下来需要从 33 张牌中垫下 8 张。`,
-    bury:`${who}垫下 8 张底牌。${e.cards.length?'底牌含 '+E.points(e.cards)+' 分。':'当前视角无法查看底牌。'}`,
-    bid:`${who}参与抢反底。所有人亮完后，牌力最大且最先亮出者胜出。`,
-    steal:`${who}反底成功，改打${trump}。${who}将重新拿底、垫底。`,
-    switch:`原庄家一方无人可亮，换${who}坐庄，改打 ${rank(e.level)}。`,
-    redeal:'无人可以首亮，重新发牌。'
-  };
-  return `<div class="explain"><b>${who} · ${action}</b>${short(e.cards)}<p>${desc[e.type]}</p></div>`;
+  const trump=frame.trump===-1?M.cards.noTrump:M.cards.trumpSuits[frame.trump];
+  const kitty=e.cards.length?message(M.deal.visibleKitty,{points:E.points(e.cards)}):M.deal.hiddenKitty;
+  const desc=message(M.deal[e.type],{who,trump,kitty,dealer:name(frame.dealer),level:rank(e.level)});
+  return `<div class="explain"><b>${who} · ${action}</b>${short(e.cards)}<p>${desc}</p></div>`;
 }
 function detail() {
   const f=frame;
-  let html='',actor='',title='AI 决策';
+  let html='',actor='',title=M.decision.title;
   if (f.phase==='end') {
-    title='结算明细';
-    const lines=[['赢墩分',game.captured],['抠底所得',signed(game.bonus)],['甩错净分',signed(game.penalty)],['合计',game.score]];
-    html=lines.map(([k,v])=>`<div class="resultLine">${k}<b>${v} 分</b></div>`).join('');
-    if(game.nextLevels.every(v=>v<15)) html+=`<p>下局应由${name(game.nextDealer)}接庄</p>`;
+    title=M.result.details;
+    const lines=[[M.result.captured,game.captured],[M.result.bonus,signed(game.bonus)],
+      [M.result.penalty,signed(game.penalty)],[M.result.total,game.score]];
+    html=lines.map(([k,v])=>`<div class="resultLine">${k}<b>${message(M.cards.points,{points:v})}</b></div>`).join('');
+    if(game.nextLevels.every(v=>v<15)) html+=`<p>${message(M.result.nextDealer,{dealer:name(game.nextDealer)})}</p>`;
   } else if(f.phase==='deal') {
-    title='定庄与定主';
+    title=M.deal.details;
     html=eventDetail(f.event);
   } else {
-    const p=f.play,random=record.players[p.seat]==='随机',canTry=!!config && !fork?.active;
+    const p=f.play,random=policyName(record.players[p.seat])===M.policies.random,canTry=!!config && !fork?.active;
     actor=seatBadge(p.seat)+policy(p.seat);
-    if(p.penalty) html+=`<div class="fine">甩错罚 ${p.penalty} 分，实际领出 ${short(p.cards,5)}</div>`;
+    if(p.penalty) html+=`<div class="fine">${message(M.decision.penalty,{penalty:p.penalty,cards:short(p.cards,5)})}</div>`;
     if(p.count===null) {
-      html+=`<div class="explain">${icon('lock')} 当前视角可见实际出牌${short(p.cards)}
-        <p>切换到${name(p.seat)}的视角或全知视角，可查看候选和偏好分。</p></div>`;
+      html+=`<div class="explain">${icon('lock')} ${message(M.decision.visible,{cards:short(p.cards)})}
+        <p>${message(M.decision.hidden,{who:name(p.seat)})}</p></div>`;
     } else if(!p.options.length) {
-      html+='<div class="explain">这手牌没有记录候选。</div>';
+      html+=`<div class="explain">${M.decision.empty}</div>`;
     } else {
       const substituted=fork?.active && cursor===fork.at;
-      html+=`<div class="colHead"><span>${p.options[0].manual?'自选与原候选':'候选 · 共 '+p.count+' 手'}</span><span>${random?'':'偏好分'}</span><span></span></div>`;
+      const heading=p.options[0].manual?M.decision.custom:message(M.decision.count,{count:p.count});
+      html+=`<div class="colHead"><span>${heading}</span><span>${random?'':M.decision.preference}</span><span></span></div>`;
       p.options.slice(0,4).forEach((o,i)=>{
         const digits=Math.abs(o.value)<100?2:1;
         const score=random||o.manual?'':o.value.toFixed(digits);
-        const choice=i===0?`<em>${substituted?'试打':'已选'}</em>`:
-          canTry?`<button class="try" data-do="branch" data-i="${i}">改打</button>`:'';
+        const choice=i===0?`<em>${substituted?M.decision.trial:M.decision.chosen}</em>`:
+          canTry?`<button class="try" data-do="branch" data-i="${i}">${M.decision.try}</button>`:'';
         html+=`<div class="option ${i===0?'picked':''}">
-          <button data-do="option" data-i="${i}" title="查看完整候选">${short(o.cards,5)}</button>
+          <button data-do="option" data-i="${i}" title="${M.decision.viewOption}">${short(o.cards,5)}</button>
           <span>${score}</span>${choice}</div>`;
       });
-      let note=random?'随机策略不计算偏好分':p.searched?'含残局推演 · 仅供本手比较':'偏好分仅供本手比较';
+      let note=random?M.decision.random:p.searched?M.decision.search:M.decision.scope;
       if(p.count>1) {
-        note+=canTry?' · 改打可对比本局结果':fork?.active?' · 当前为试打局':
-          config===null?' · 导入牌谱仅供回放':' · 启动本地服务可改打';
+        note+=' · '+(canTry?M.decision.compare:fork?.active?M.decision.alternate:
+          config===null?M.decision.imported:M.decision.offline);
       }
       html+=`<p class="note">${note}</p>`;
     }
   }
   byId('decisionTitle').textContent=title;
   if(f.play && f.play.count!==null && config && !fork?.active)
-    actor+=`<button class="manual" data-do="custom">${icon('cards')}自选牌</button>`;
+    actor+=`<button class="manual" data-do="custom">${icon('cards')}${M.branch.custom}</button>`;
   byId('actor').innerHTML=actor;
   byId('detail').innerHTML=html;
 }
@@ -273,22 +277,25 @@ function renderFork() {
   box.hidden=!fork;
   if(!fork) return;
   const original=record.games[index],alt=fork.game;
-  const score=view===-1 || frame.phase==='end'?`原局 ${original.score} → 试打 ${alt.score} 分（${signed(alt.score-original.score)}）`:'回放至结算后查看分差';
+  const score=view===-1 || frame.phase==='end'?message(M.branch.score,{
+    original:original.score,alternate:alt.score,difference:signed(alt.score-original.score)
+  }):M.branch.pending;
   box.innerHTML=`<div>
-    <button class="${fork.active?'':'chosen'}" data-do="original">原局</button>
-    <button class="${fork.active?'chosen':''}" data-do="alternate">试打局</button>
-    <button data-do="jump" data-i="${fork.at}">第 ${fork.trick+1} 墩 · ${name(fork.seat)}改打</button>
-    <button data-do="discard" aria-label="退出试打" title="退出试打">${icon('close')}</button>
-  </div><p>抓分方　${score}</p>`;
+    <button class="${fork.active?'':'chosen'}" data-do="original">${M.branch.original}</button>
+    <button class="${fork.active?'chosen':''}" data-do="alternate">${M.branch.alternate}</button>
+    <button data-do="jump" data-i="${fork.at}">${message(M.branch.move,{trick:fork.trick+1,who:name(fork.seat)})}</button>
+    <button data-do="discard" aria-label="${M.branch.close}" title="${M.branch.close}">${icon('close')}</button>
+  </div><p>${message(M.branch.attackers,{score})}</p>`;
 }
 function renderControls() {
   const f=frame;
-  const label=f.phase==='end'?'本局结算':f.phase==='deal'?'亮主与垫底':`第 <b>${f.ti+1}</b> / ${game.tricks.length} 墩`;
+  const label=f.phase==='end'?M.table.summary:f.phase==='deal'?M.deal.title:
+    message(M.table.trickProgress,{trick:`<b>${f.ti+1}</b>`,count:game.tricks.length});
   byId('progress').innerHTML=label;
   const range=byId('cursor');
   range.max=frames.length-1;
   range.value=cursor;
-  range.setAttribute('aria-valuetext',f.phase==='trick'?`第${f.ti+1}墩 第${f.pi+1}手`:label);
+  range.setAttribute('aria-valuetext',f.phase==='trick'?message(M.table.step,{trick:f.ti+1,play:f.pi+1}):label);
   const ticks=byId('ticks');
   ticks.style.setProperty('--pct',100*cursor/(frames.length-1)+'%');
   ticks.innerHTML=game.tricks.map((_,i)=>`<i style="left:${100*(game.events.length+4*i)/(frames.length-1)}%"></i>`).join('');
@@ -299,7 +306,7 @@ function renderControls() {
 }
 function render() {
   frame=E.visible(frames[cursor],view);
-  byId('noteTitle').textContent='笔记'+(record.notes.length?' '+record.notes.length:'');
+  byId('noteTitle').textContent=M.notes.button+(record.notes.length?' '+record.notes.length:'');
   $('[data-do="notes"]').classList.toggle('marked',!!currentNote());
   renderStatus();
   renderTable();
@@ -379,54 +386,58 @@ function showCards(title,cs,desc='') {
   const groups=[4,0,1,2,3].map(d=>E.sorted(frame,cs.filter(c=>E.door(frame,c)===d))).filter(g=>g.length);
   const html=groups.map(g=>{
     const d=E.door(frame,g[0]);
-    const label=['黑桃','红桃','梅花','方块','主牌'][d];
-    let h=`<div class="suitRow">${label}　${g.length} 张</div>`;
+    const label=d===4?M.cards.trump:M.cards.suits[d];
+    let h=`<div class="suitRow">${message(M.cards.suitCount,{suit:label,count:g.length})}</div>`;
     for(let i=0;i<g.length;i+=10) h+=fan(g.slice(i,i+10));
     return h;
   }).join('');
-  popup(title,`<p>${cs.length} 张牌　共 ${E.points(cs)} 分</p>${html}${desc}`);
+  popup(title,`<p>${message(M.cards.total,{count:cs.length,points:E.points(cs)})}</p>${html}${desc}`);
 }
 function showGames() {
   const known=view===-1||index===record.games.length-1&&frame.phase==='end';
   const rows=record.games.map((g,i)=>{
     const reveal=view===-1 || i<index || i===index&&frame.phase==='end';
-    return `<button data-do="game" data-i="${i}" class="gameRow ${i===index?'picked':''}"><b>第 ${i+1} 局</b>
-      ${reveal?`<span>${rank(g.levels[0])} / ${rank(g.levels[1])}</span><span>${name(g.dealer)}庄</span>
-        <span>${trumpLabel({...g,knownTrump:true})}</span><b>${g.score} 分</b><span>${scoreLabel(g.score)}</span>`:
-        '<span>待回放</span>'}</button>`;
+    return `<button data-do="game" data-i="${i}" class="gameRow ${i===index?'picked':''}"><b>${message(M.table.game,{game:i+1})}</b>
+      ${reveal?`<span>${rank(g.levels[0])} / ${rank(g.levels[1])}</span><span>${name(g.dealer)}${M.table.dealer}</span>
+        <span>${trumpLabel({...g,knownTrump:true})}</span><b>${message(M.cards.points,{points:g.score})}</b><span>${scoreLabel(g.score)}</span>`:
+        `<span>${M.table.unseen}</span>`}</button>`;
   }).join('');
-  popup('整场记录',`<p>共 ${record.games.length} 局${known?'　'+teams[record.winner]+'方获胜':''}　种子 ${record.seed}</p>
-    <div class="gameRow hint"><span>局次</span><span>甲丙 / 乙丁</span><span>庄家</span><span>主牌</span><span>抓分</span><span>结果</span></div>${rows}`);
+  const summary=message(known?M.games.finalSummary:M.games.summary,{
+    count:record.games.length,team:teams[record.winner],seed:record.seed
+  });
+  popup(M.games.title,`<p>${summary}</p>
+    <div class="gameRow hint">${M.games.headers.map(h=>`<span>${h}</span>`).join('')}</div>${rows}`);
   byId('content').querySelector('.picked')?.scrollIntoView({block:'nearest'});
 }
 function help() {
-  popup('复盘指南',`<div class="guide">
-    <h3>牌桌</h3>
-    <p>甲丙、乙丁分别搭档。座次逆时针轮转。点击座位或桌上的牌可放大查看。金边为主牌，皇冠标记收墩者。</p>
-    <p>左上为抓分方的累计得分和下一个门槛。80 分上庄，120 分开始升级。最后一墩后进入结算，此时加上抠底所得。</p>
-    <h3>视角与改打</h3>
-    <p>选择单人视角时，该座位移到下方，隐藏其他手牌、未见底牌与他人的候选。导出的原局文件始终包含完整牌谱。</p>
-    <p>偏好分越高，策略越倾向于该候选。分数不表示胜率。使用「启动复盘.cmd」启动本地服务后，可在新对局中改打一手，比较本局抓分变化。切换局次会退出试打。</p>
-    <h3>快捷键</h3>
-    <div class="keys"><span>← →</span>上一步 / 下一步<span>↑ ↓</span>上一墩 / 下一墩<span>空格</span>播放 / 暂停
-      <span>Home / End</span>亮主 / 结算<span>B</span>写笔记或留书签<span>F</span>切换全屏<span>?</span>查看说明</div></div>`);
+  const h=M.help;
+  popup(h.title,`<div class="guide">
+    <h3>${h.table}</h3>
+    <p>${h.seating}</p>
+    <p>${h.points}</p>
+    <h3>${h.perspectives}</h3>
+    <p>${h.visibility}</p>
+    <p>${h.alternatives}</p>
+    <h3>${h.shortcuts}</h3>
+    <div class="keys"><span>← →</span>${h.step}<span>↑ ↓</span>${h.trick}<span>${h.space}</span>${h.play}
+      <span>Home / End</span>${h.bounds}<span>B</span>${h.notes}<span>F</span>${h.fullscreen}<span>?</span>${h.guide}</div></div>`);
 }
 function randomSeed() {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 function newDialog() {
-  if(!online) return popup('开启新对局',`<div class="guide"><p>离线模式可直接回看示例牌局，也可导入已有牌谱。</p>
-    <p>如需生成新牌局或改打，请双击项目根目录的 <b>启动复盘.cmd</b>，在自动打开的页面中操作。</p>
-    <button class="primary" data-do="import">导入牌谱</button></div>`);
-  const select=(id,choice)=>`<label>${id==='a'?'甲丙':'乙丁'}方
-    <select name="${id}">${[['ai','自博弈 AI'],['base','规则基线'],['random','随机']].map(([k,v])=>
+  if(!online) return popup(M.newMatch.offlineTitle,`<div class="guide"><p>${M.newMatch.offline}</p>
+    <p>${message(M.newMatch.launch,{launcher:'<b>start game.cmd</b>'})}</p>
+    <button class="primary" data-do="import">${M.source.imported}</button></div>`);
+  const select=(id,choice)=>`<label>${message(M.newMatch.team,{team:teams[id==='a'?0:1]})}
+    <select name="${id}">${Object.entries(M.policies).map(([k,v])=>
       `<option value="${k}" ${choice===k?'selected':''}>${v}</option>`).join('')}</select></label>`;
-  popup('新对局',`<form id="newMatch">
+  popup(M.newMatch.title,`<form id="newMatch">
     <div class="choices">${select('a',config?.a||'ai')}${select('b',config?.b||'base')}</div>
-    <label>发牌种子<div class="seed"><input name="seed" type="number" value="${randomSeed()}" required min="0" max="4294967295">
-      <button data-do="random" type="button">${icon('dice')} 随机</button></div></label>
-    <p>保持种子和对阵策略一致，可以重现同一场对局。</p>
-    <button type="submit" class="primary">生成整场对局</button></form>`);
+    <label>${M.newMatch.seed}<div class="seed"><input name="seed" type="number" value="${randomSeed()}" required min="0" max="4294967295">
+      <button data-do="random" type="button">${icon('dice')} ${M.policies.random}</button></div></label>
+    <p>${M.newMatch.reproduce}</p>
+    <button type="submit" class="primary">${M.newMatch.submit}</button></form>`);
   byId('newMatch').onsubmit=e=>{
     e.preventDefault();
     const params=Object.fromEntries(new FormData(e.target));
@@ -436,8 +447,8 @@ function newDialog() {
 }
 async function readApi(path,params) {
   const result=await fetch('/api/'+path+'?'+new URLSearchParams(params),{cache:'no-store',signal:AbortSignal.timeout(30000)});
-  if(result.status===400) throw Error((await result.json()).error);
-  if(!result.ok) throw Error('生成失败，请确认本地复盘服务正在运行。');
+  if(result.status===400) throw Error(uiError((await result.json()).error));
+  if(!result.ok) throw Error(M.error.service);
   return result.json();
 }
 async function requestMatch(params,position) {
@@ -445,10 +456,10 @@ async function requestMatch(params,position) {
   busy=true; pause();
   try {
     const m=await readApi('match',params);
-    loadMatch(m,'本地对局',params);
+    loadMatch(m,M.source.local,params);
     if(position) restorePosition(position);
   } catch(err) {
-    const msg='未能生成牌局，请通过「启动复盘.cmd」启动服务。';
+    const msg=M.error.match;
     if(record) toast(msg); else fallback(msg);
     console.warn(err);
   } finally {busy=false;}
@@ -464,7 +475,7 @@ async function branch(i,custom) {
     const chosen=custom||original.tricks[ti].plays[pi].options[i].cards;
     const key=cs=>[...cs].sort((a,b)=>a-b).join();
     if(alt.model!==record.model || key(alt.tricks[ti].plays[pi].attempt)!==key(chosen))
-      throw Error('模型可能已更新，请重新生成对局。');
+      throw Error(M.error.model);
     if(original!==game||cursor!==at||custom&&!modal.open) return;
     if(custom) modal.close();
     fork={game:alt,at,trick:ti,seat:frame.play.seat,active:true};
@@ -474,7 +485,7 @@ async function branch(i,custom) {
       byId('selectionError').textContent=err.message;
       return;
     }
-    toast('改打失败，请重新生成本地对局后再试。');
+    toast(M.error.branch);
     console.warn(err);
   } finally {busy=false;}
 }
@@ -484,21 +495,21 @@ function custom() {
   if(!config||!p||p.count===null||fork?.active) return;
   restored=E.sorted(f,[...f.hands[p.seat],...p.cards]);
   selected.clear();
-  const tip=f.pi?`本墩领出 ${short(f.plays[0].cards)}　请跟 ${f.plays[0].cards.length} 张`:'领出须同门，可选择多组甩牌。';
+  const tip=f.pi?message(M.branch.follow,{cards:short(f.plays[0].cards),count:f.plays[0].cards.length}):M.branch.lead;
   const buttons=restored.map((c,i)=>`<button data-do="pick" data-i="${i}" aria-pressed="false" aria-label="${cardName(c)}">${fan([c],{gap:true})}</button>`).join('');
-  popup(`${name(p.seat)} · 自选牌`,`<p>${tip}</p>
-    <p>原选择 ${short(p.attempt,25)}</p><div id="deck">${buttons}</div>
+  popup(`${name(p.seat)} · ${M.branch.custom}`,`<p>${tip}</p>
+    <p>${message(M.branch.choice,{cards:short(p.attempt,25)})}</p><div id="deck">${buttons}</div>
     <p class="fine" id="selectionError" role="alert"></p>
     <div class="selectionBar"><span id="selection"></span>
-      <button data-do="clear">重选</button>
-      <button class="primary" data-do="submit">试打这手</button>
+      <button data-do="clear">${M.branch.reset}</button>
+      <button class="primary" data-do="submit">${M.branch.submit}</button>
     </div>`);
   updateSelection();
 }
 function updateSelection() {
   const cs=[...selected].map(i=>restored[i]);
   byId('selectionError').textContent='';
-  byId('selection').textContent=`已选 ${cs.length} 张 · ${E.points(cs)} 分`;
+  byId('selection').textContent=message(M.branch.selected,{count:cs.length,points:E.points(cs)});
   byId('deck').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',selected.has(i)));
   $('[data-do="submit"]').disabled=!cs.length;
 }
@@ -518,7 +529,8 @@ function switchFork(active,discard=false) {
 }
 // Attach a note to the original game and its exact action. Both the JSON and
 // the browser copy are private to this user unless they share the export.
-const noteKey=()=>JSON.stringify(['double-up-notes',record.seed,record.model,record.players]);
+// Preserve the note key used by releases that serialized localized names.
+const noteKey=()=>JSON.stringify(['double-up-notes',record.seed,record.model,record.players.map(policyName)]);
 const currentNote=()=>!fork?.active && record.notes.find(x=>x.game===index&&x.at===cursor);
 function restoreNotes() {
   let saved=record.notes;
@@ -533,26 +545,25 @@ function restoreNotes() {
 }
 function notePosition(g,at) {
   const game=record.games[g], k=at-game.events.length;
-  const step=k<0?E.events[game.events[at].type]:k===game.tricks.length*4?'结算':
-    '第 '+(1+Math.floor(k/4))+' 墩 · 第 '+(k%4+1)+' 手';
-  return '第 '+(g+1)+' 局 · '+step;
+  const step=k<0?E.events[game.events[at].type]:k===game.tricks.length*4?M.notes.result:
+    message(M.notes.position,{trick:1+Math.floor(k/4),play:k%4+1});
+  return message(M.table.game,{game:g+1})+' · '+step;
 }
 function showNotes() {
   if(!record) return;
   const existing=currentNote();
-  const editor=fork?.active?'<p>当前为试打局。返回原局后可以标记这一步。</p>':
-    '<strong>'+notePosition(index,cursor)+'</strong>'+
-    '<textarea id="memo" maxlength="500" placeholder="写下想法，或直接保存为书签" aria-label="复盘笔记内容"></textarea>'+
-    '<div class="memoActions">'+(existing?'<button data-do="removeNote">删除这条</button>':'')+
-    '<button class="primary" data-do="saveNote">'+(existing?'更新笔记':'保存笔记')+'</button></div>';
+  const editor=fork?.active?`<p>${M.notes.alternate}</p>`:
+    `<strong>${notePosition(index,cursor)}</strong><textarea id="memo" maxlength="500" placeholder="${M.notes.placeholder}" aria-label="${M.notes.content}"></textarea>`+
+    '<div class="memoActions">'+(existing?`<button data-do="removeNote">${M.notes.remove}</button>`:'')+
+    `<button class="primary" data-do="saveNote">${existing?M.notes.update:M.notes.save}</button></div>`;
   const rows=record.notes.map((x,i)=>'<button class="memoRow" data-do="visitNote" data-i="'+i+'"><b>'+
-    notePosition(x.game,x.at)+'</b><span>'+escapeText(x.text||'书签')+'</span></button>').join('');
-  popup('复盘笔记',editor+'<p class="noteInfo">笔记保存在本机浏览器，也会随整场牌谱导出。点击记录可跳回对应步骤。</p>'+rows);
+    notePosition(x.game,x.at)+'</b><span>'+escapeText(x.text||M.notes.bookmark)+'</span></button>').join('');
+  popup(M.notes.title,editor+`<p class="noteInfo">${M.notes.info}</p>`+rows);
   if(byId('memo')) {byId('memo').value=existing?.text||''; byId('memo').focus();}
 }
 function persistNotes() {
   try {localStorage.setItem(noteKey(),JSON.stringify(record.notes));}
-  catch {toast('本次笔记可随牌谱导出，浏览器未允许本地保存。');}
+  catch {toast(M.notes.unsaved);}
   modal.close(); render();
 }
 function saveNote() {
@@ -574,20 +585,20 @@ function exportRecord() {
   if(!record) return;
   const el=document.createElement('a');
   el.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));
-  el.download='双倍升级-'+record.seed+'.json';
+  el.download=message(M.file.name,{seed:record.seed});
   el.click();
   setTimeout(()=>URL.revokeObjectURL(el.href),5000);
-  if(fork) toast('已导出原始整场牌谱，未包含试打分支。');
+  if(fork) toast(M.file.original);
 }
 byId('file').onchange=async e=>{
   const file=e.target.files[0];
   if(!file) return;
   e.target.value='';
   try {
-    if(file.size>64*1024*1024) throw Error('文件超过 64 MB');
-    loadMatch(JSON.parse((await file.text()).replace(/^\uFEFF/,'')),'导入牌谱',null);
+    if(file.size>64*1024*1024) throw Error(M.error.size);
+    loadMatch(JSON.parse((await file.text()).trimStart()),M.source.imported,null);
   } catch(err) {
-    toast('读取失败，请检查 JSON 牌谱格式和完整性。');
+    toast(M.error.read);
     console.warn(err);
   }
 };
@@ -595,7 +606,7 @@ async function fullscreen() {
   try {
     if(document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
-  } catch {toast('当前浏览器无法切换全屏。');}
+  } catch {toast(M.error.fullscreen);}
 }
 const actions={
   notes:showNotes,saveNote:saveNote,removeNote:removeNote,visitNote:visitNote,
@@ -605,14 +616,15 @@ const actions={
   start:()=>go(0),end:()=>go(frames.length-1),play:togglePlay,prev:()=>go(cursor-1),next:()=>go(cursor+1),
   trickPrev:()=>jumpTrick(-1),trickNext:()=>jumpTrick(1),locate:()=>locate(),jump:go,fullscreen,
   hand:i=>{
-    if(view!==-1&&i!==view) return toast('当前视角无法查看该座位的手牌。');
-    showCards(name(i)+' · '+policy(i).replaceAll('&amp;','&'),frame.hands[i]);
+    if(view!==-1&&i!==view) return toast(M.error.hand);
+    showCards(name(i)+' · '+policyName(record.players[i]),frame.hands[i]);
   },
   move:i=>{
     const p=frame.plays[i];
-    showCards(name(p.seat)+' · '+(i?'跟牌':'领出'),p.cards,p.penalty?`<p>尝试甩牌 ${short(p.attempt,25)}　罚 ${p.penalty} 分</p>`:'');
+    const detail=p.penalty?message(M.table.throwDetails,{cards:short(p.attempt,25),penalty:p.penalty}):'';
+    showCards(name(p.seat)+' · '+(i?M.table.follow:M.table.lead),p.cards,detail?`<p>${detail}</p>`:'');
   },
-  option:i=>showCards('候选 '+(i+1),frame.play.options[i].cards),kitty:()=>showCards('底牌',frame.kitty),
+  option:i=>showCards(message(M.decision.option,{number:i+1}),frame.play.options[i].cards),kitty:()=>showCards(M.table.kitty,frame.kitty),
   custom,pick,clear:()=>{selected.clear();updateSelection();},submit:()=>branch(null,[...selected].map(i=>restored[i])),
   branch,original:()=>switchFork(false),alternate:()=>switchFork(true),discard:()=>switchFork(false,true)
 };
@@ -641,13 +653,13 @@ document.addEventListener('keydown',e=>{
 function fallback(message='') {
   if(window.SAMPLE) {
     try {
-      loadMatch(window.SAMPLE,'示例牌谱',undefined);
+      loadMatch(window.SAMPLE,M.source.sample,undefined);
       if(message) toast(message);
       return;
     } catch(err) {console.warn(err);}
   }
   byId('error').hidden=false;
-  byId('error').textContent=message||'未找到示例牌谱，请导入本地 JSON 文件。';
+  byId('error').textContent=message||M.error.sample;
 }
 function restorePosition(q) {
   const number=(key,lo,hi,defaultValue)=>{

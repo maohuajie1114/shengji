@@ -1,5 +1,6 @@
 """Optional end-to-end checks. Requires Playwright with Chromium."""
 import sys
+import json
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -7,6 +8,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import review
+from ui_text import MATCH, SITE, RULES
 
 
 def exercise(page, address):
@@ -21,17 +23,20 @@ def exercise(page, address):
         page.screenshot(path=ROOT / "build" / (tag+".png"), full_page=True)
     snapshot("desktop")
     click("notes")
-    page.fill("#memo","这手是否可以留到末墩？")
+    page.fill("#memo","Save these cards for the last trick?")
     click("saveNote")
+    legacy_players=[MATCH["policies"][p] for p in ("ai","base","ai","base")]
+    key=json.dumps(["double-up-notes",42,review.model_id(),legacy_players],ensure_ascii=False,separators=(",",":"))
+    assert page.evaluate("key=>localStorage.getItem(key)",key)
     click("prev")
     click("notes")
     click("visitNote")
     assert "marked" in page.locator('[data-do="notes"]').get_attribute("class")
     page.goto(address+"#seed=42&game=5&trick=16&play=1")
-    page.locator("#gameLabel", has_text="第 5 局").wait_for()
+    page.locator("#gameLabel", has_text=MATCH['table']['game'].format(game=5)).wait_for()
     page.locator("#progress", has_text="16 / 16").wait_for()
     page.reload()
-    page.locator("#gameLabel", has_text="第 5 局").wait_for()
+    page.locator("#gameLabel", has_text=MATCH['table']['game'].format(game=5)).wait_for()
     page.locator('[data-do="branch"][data-i="3"]').click()
     page.locator("#fork", has_text="275").wait_for()
     snapshot("highlight")
@@ -75,7 +80,7 @@ def exercise(page, address):
     page.locator("#newMatch button[type=submit]").click()
     page.locator("#source", has_text="123456").wait_for()
     click("notes")
-    page.fill("#memo","保留这手")
+    page.fill("#memo","Keep this play")
     click("saveNote")
     with page.expect_download() as download:
         click("export")
@@ -87,14 +92,18 @@ def exercise(page, address):
     click("play")
     page.locator("#openRules").click()
     assert page.locator('[data-do="play"] .i-play').is_visible()
-    page.locator('#rulebook nav button',has_text="计分、抠底与升级").click()
+    page.locator('#rulebook nav button',has_text=RULES['chapters'][-1]['label']).click()
     assert page.locator('#rulebook article').evaluate("node=>node.scrollTop>0")
-    page.locator('[aria-label="关闭规则"]').click()
+    page.get_by_role("button", name=SITE['rules']['close']).click()
+    legacy=json.loads(file.read_text(encoding='utf8'))
+    assert legacy["players"]==["ai","random","ai","random"]
+    legacy["players"]=[MATCH["policies"][p] for p in legacy["players"]]
+    file.write_text(json.dumps(legacy),encoding="utf8")
     page.set_input_files("#file", file)
     page.locator("#source", has_text="123456").wait_for()
     assert page.locator(".try").count() == 0
     click("notes")
-    assert page.locator("#memo").input_value() == "保留这手"
+    assert page.locator("#memo").input_value() == "Keep this play"
     assert not errors, errors
 
 

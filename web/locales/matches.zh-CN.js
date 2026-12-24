@@ -1,0 +1,220 @@
+const MatchText = {
+  "players": [
+    "甲",
+    "乙",
+    "丙",
+    "丁"
+  ],
+  "teams": [
+    "甲丙",
+    "乙丁"
+  ],
+  "policies": {
+    "ai": "自博弈 AI",
+    "base": "规则基线",
+    "random": "随机"
+  },
+  "source": {
+    "offline": "离线示例",
+    "sample": "示例牌谱",
+    "local": "本地对局",
+    "imported": "导入牌谱",
+    "label": "{source} · 种子 {seed}"
+  },
+  "cards": {
+    "jokers": [
+      "小王",
+      "大王"
+    ],
+    "suits": [
+      "黑桃",
+      "红桃",
+      "梅花",
+      "方块"
+    ],
+    "trump": "主牌",
+    "pending": "待定",
+    "noTrump": "无主",
+    "noTrumpLevel": "无主 {level}",
+    "trumpSuits": [
+      "黑桃主",
+      "红桃主",
+      "梅花主",
+      "方块主"
+    ],
+    "count": "{count} 张",
+    "total": "{count} 张牌　共 {points} 分",
+    "suitCount": "{suit}　{count} 张",
+    "points": "{points} 分",
+    "unit": "分"
+  },
+  "table": {
+    "all": "全桌",
+    "showHand": "查看手牌",
+    "hiddenHand": "手牌不可见",
+    "dealer": "庄",
+    "attack": "抓分",
+    "kitty": "底牌",
+    "game": "第 {game} 局",
+    "trick": "第 {trick} 墩",
+    "trickPoints": "本墩 {points} 分",
+    "won": "收墩",
+    "failedThrow": "甩错",
+    "lead": "领出",
+    "follow": "跟牌",
+    "penalty": "罚 {points}",
+    "unseen": "待回放",
+    "summary": "本局结算",
+    "trickProgress": "第 {trick} / {count} 墩",
+    "step": "第{trick}墩 第{play}手",
+    "throwDetails": "尝试甩牌 {cards}　罚 {penalty} 分"
+  },
+  "result": {
+    "pastAce": "过 A",
+    "shutout": "大光",
+    "nearShutout": "小光",
+    "defended": "守庄",
+    "takeover": "上庄",
+    "advance": "上庄升级",
+    "game": "第 {game} 局结算",
+    "kittyWon": "底牌 {points} 分 × {multiplier} = {bonus} 分",
+    "kittyHeld": "底牌 {points} 分 · 庄家方守底",
+    "matchWinner": "{team}方升过 A，赢得整场",
+    "nextGame": "进入下一局",
+    "details": "结算明细",
+    "captured": "赢墩分",
+    "bonus": "抠底所得",
+    "penalty": "甩错净分",
+    "total": "合计",
+    "nextDealer": "下局应由{dealer}接庄",
+    "levels": "{team}　{previous} → {next}",
+    "levelComparison": "{first}　　 {second}"
+  },
+  "deal": {
+    "title": "亮主与垫底",
+    "cancelled": "本轮作废",
+    "progress": "已发 {count} / 100 张",
+    "details": "定庄与定主",
+    "show": "{who}亮出级牌，暂定{trump}。本局由{dealer}坐庄。",
+    "raise": "{who}补亮相同级牌，其他级牌对不能再反主。",
+    "counter": "{who}反主成功，改打{trump}。庄家和级别不变。",
+    "take": "{who}把 8 张底牌并入手牌，接下来需要从 33 张牌中垫下 8 张。",
+    "bury": "{who}垫下 8 张底牌。{kitty}",
+    "visibleKitty": "底牌含 {points} 分。",
+    "hiddenKitty": "当前视角无法查看底牌。",
+    "bid": "{who}参与抢反底。所有人亮完后，牌力最大且最先亮出者胜出。",
+    "steal": "{who}反底成功，改打{trump}。{who}将重新拿底、垫底。",
+    "switch": "原庄家一方无人可亮，换{who}坐庄，改打 {level}。",
+    "redeal": "无人可以首亮，重新发牌。"
+  },
+  "decision": {
+    "title": "AI 决策",
+    "penalty": "甩错罚 {penalty} 分，实际领出 {cards}",
+    "visible": "当前视角可见实际出牌{cards}",
+    "hidden": "切换到{who}的视角或全知视角，可查看候选和偏好分。",
+    "empty": "这手牌没有记录候选。",
+    "custom": "自选与原候选",
+    "count": "候选 · 共 {count} 手",
+    "preference": "偏好分",
+    "trial": "试打",
+    "chosen": "已选",
+    "try": "改打",
+    "viewOption": "查看完整候选",
+    "random": "随机策略不计算偏好分",
+    "search": "含残局推演 · 仅供本手比较",
+    "scope": "偏好分仅供本手比较",
+    "compare": "改打可对比本局结果",
+    "alternate": "当前为试打局",
+    "imported": "导入牌谱仅供回放",
+    "offline": "启动本地服务可改打",
+    "option": "候选 {number}"
+  },
+  "branch": {
+    "custom": "自选牌",
+    "back": "返回原局",
+    "score": "原局 {original} → 试打 {alternate} 分（{difference}）",
+    "pending": "回放至结算后查看分差",
+    "original": "原局",
+    "alternate": "试打局",
+    "move": "第 {trick} 墩 · {who}改打",
+    "close": "退出试打",
+    "attackers": "抓分方　{score}",
+    "follow": "本墩领出 {cards}　请跟 {count} 张",
+    "lead": "领出须同门，可选择多组甩牌。",
+    "choice": "原选择 {cards}",
+    "reset": "重选",
+    "submit": "试打这手",
+    "selected": "已选 {count} 张 · {points} 分"
+  },
+  "games": {
+    "title": "整场记录",
+    "summary": "共 {count} 局　种子 {seed}",
+    "headers": [
+      "局次",
+      "甲丙 / 乙丁",
+      "庄家",
+      "主牌",
+      "抓分",
+      "结果"
+    ],
+    "finalSummary": "共 {count} 局　{team}方获胜　种子 {seed}"
+  },
+  "help": {
+    "title": "复盘指南",
+    "table": "牌桌",
+    "seating": "甲丙、乙丁分别搭档。座次逆时针轮转。点击座位或桌上的牌可放大查看。金边为主牌，皇冠标记收墩者。",
+    "points": "左上为抓分方的累计得分和下一个门槛。80 分上庄，120 分开始升级。最后一墩后进入结算，此时加上抠底所得。",
+    "perspectives": "视角与改打",
+    "visibility": "选择单人视角时，该座位移到下方，隐藏其他手牌、未见底牌与他人的候选。导出的原局文件始终包含完整牌谱。",
+    "alternatives": "偏好分越高，策略越倾向于该候选。分数不表示胜率。使用「start game.cmd」启动本地服务后，可在新对局中改打一手，比较本局抓分变化。切换局次会退出试打。",
+    "shortcuts": "快捷键",
+    "step": "上一步 / 下一步",
+    "trick": "上一墩 / 下一墩",
+    "space": "空格",
+    "play": "播放 / 暂停",
+    "bounds": "亮主 / 结算",
+    "notes": "写笔记或留书签",
+    "fullscreen": "切换全屏",
+    "guide": "查看说明"
+  },
+  "newMatch": {
+    "offlineTitle": "开启新对局",
+    "offline": "离线模式可直接回看示例牌局，也可导入已有牌谱。",
+    "launch": "如需生成新牌局或改打，请双击项目根目录的 {launcher}，在自动打开的页面中操作。",
+    "team": "{team}方",
+    "title": "新对局",
+    "seed": "发牌种子",
+    "reproduce": "保持种子和对阵策略一致，可以重现同一场对局。",
+    "submit": "生成整场对局"
+  },
+  "notes": {
+    "button": "笔记",
+    "result": "结算",
+    "position": "第 {trick} 墩 · 第 {play} 手",
+    "alternate": "当前为试打局。返回原局后可以标记这一步。",
+    "placeholder": "写下想法，或直接保存为书签",
+    "content": "复盘笔记内容",
+    "remove": "删除这条",
+    "update": "更新笔记",
+    "save": "保存笔记",
+    "bookmark": "书签",
+    "title": "复盘笔记",
+    "info": "笔记保存在本机浏览器，也会随整场牌谱导出。点击记录可跳回对应步骤。",
+    "unsaved": "本次笔记可随牌谱导出，浏览器未允许本地保存。"
+  },
+  "file": {
+    "name": "双倍升级-{seed}.json",
+    "original": "已导出原始整场牌谱，未包含试打分支。"
+  },
+  "error": {
+    "service": "生成失败，请确认本地复盘服务正在运行。",
+    "match": "未能生成牌局，请通过「start game.cmd」启动服务。",
+    "model": "模型可能已更新，请重新生成对局。",
+    "branch": "改打失败，请重新生成本地对局后再试。",
+    "size": "文件超过 64 MB",
+    "read": "读取失败，请检查 JSON 牌谱格式和完整性。",
+    "fullscreen": "当前浏览器无法切换全屏。",
+    "hand": "当前视角无法查看该座位的手牌。",
+    "sample": "未找到示例牌谱，请导入本地 JSON 文件。"
+  }
+};

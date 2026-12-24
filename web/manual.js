@@ -1,26 +1,31 @@
 'use strict';
 // Only self's opening hand and public actions are recorded. There is no full deal.
 const $=id=>document.getElementById(id);
-const seats=['我','下家','对家','上家'], suits=['黑桃','红桃','梅花','方块'];
+const {seats:seatNames,cards:cardNames}=RecordText;
+const seats=[seatNames.self,seatNames.next,seatNames.partner,seatNames.previous];
+const suits=[cardNames.spades,cardNames.hearts,cardNames.clubs,cardNames.diamonds];
+const cardCount=count=>message(cardNames.cardCount,{count});
+const pointsText=points=>message(cardNames.points,{points});
+const levelText=level=>message(cardNames.level,{rank:rank(level)});
 const levels=Array.from({length:12},(_,i)=>i+3);
 const all=Array.from({length:108},(_,i)=>i>>1);
 const gridOrder=[0,1,2,3].flatMap(s=>[14,13,12,11,10,9,8,7,6,5,4,3,2].map(r=>13*s+r-2)).concat(52,53);
-const rank=n=>({11:'J',12:'Q',13:'K',14:'A',15:'过 A'})[n]||n;
+const rank=n=>({11:'J',12:'Q',13:'K',14:'A',15:cardNames.pastAce})[n]||n;
 const pip=s=>`<svg class="pip" aria-hidden="true"><use href="#s${s}"/></svg>`;
 const red=c=>c===53 || [1,3].includes(Replay.suit(c));
-const label=c=>c===52?'小王':c===53?'大王':suits[Replay.suit(c)]+rank(Replay.rank(c));
+const label=c=>c===52?cardNames.lowJoker:c===53?cardNames.highJoker:suits[Replay.suit(c)]+rank(Replay.rank(c));
 const face=c=>c>=52?label(c):rank(Replay.rank(c));
 const count=(a,c)=>a.filter(x=>x===c).length;
 const minus=(full,used)=>{
   const rest=full.slice();
-  for(const c of used){const i=rest.indexOf(c);if(i<0)throw Error('同一牌面只有两张，请核对记录。');rest.splice(i,1);}
+  for(const c of used){const i=rest.indexOf(c);if(i<0)throw Error(RecordText.errors.tooMany);rest.splice(i,1);}
   return rest;
 };
 const disabled=flag=>flag?'disabled':'';
 const fmt=(n,digits=1)=>Number(n.toFixed(digits)).toString();
-const titleOf=(s)=>s.dealer%2?'上庄':'守庄';
+const titleOf=(s)=>s.dealer%2?RecordText.goal.take:RecordText.goal.keep;
 const level=s=>s.levels[s.dealer%2];
-const trumpOf=s=>s.trump<0?'无主':suits[s.trump]+'主';
+const trumpOf=s=>s.trump<0?cardNames.noTrump:message(cardNames.trump,{suit:suits[s.trump]});
 const nextId=()=>Date.now()+'-'+Math.floor(Math.random()*1e6);
 const fresh=()=>({id:nextId(),format:'du-manual-1',levels:[3,3],dealer:0,trump:1,owner:-1,hand:[],kitty:[],prelude:[],moves:[],started:false});
 let game=fresh(), state=null, cursor=0, pending=[], edit=-1, scores={}, redo=[], busy=false;
@@ -50,7 +55,7 @@ function dialog(heading,body,small=true){
 }
 function ask(title,desc,action){
   dialogAction=action;
-  dialog(title,`<p>${desc}</p><div class="actions"><button data-do="close">取消</button><button class="primary" data-do="confirm">确认</button></div>`);
+  dialog(title,`<p>${desc}</p><div class="actions"><button data-do="close">${RecordText.actions.cancel}</button><button class="primary" data-do="confirm">${RecordText.actions.confirm}</button></div>`);
 }
 $('dialog').onclose=()=>{if(pickState&&!$('dialog').open){const p=pickState;pickState=null;p.finish(null);}};
 function tile(c,action='',idx=0,extra='',inactive=false){
@@ -59,7 +64,7 @@ function tile(c,action='',idx=0,extra='',inactive=false){
     title="${label(c)}" aria-label="${label(c)}" ${action?`data-do="${action}" data-i="${idx}" ${disabled(inactive)}`:''}>
     ${face(c)}${pip(Replay.suit(c))}</${tag}>`;
 }
-function handHTML(cards,action,empty='点击上方牌面录入手牌',selected=[]){
+function handHTML(cards,action,empty=RecordText.deck.emptyHint,selected=[]){
   const sorted=sort(cards),sel=selected.slice();
   return `<div class="hand ${sorted.length?'':'empty'}">${sorted.length?sorted.map((c,i)=>{
     const split=i&&Replay.door(rules(),sorted[i-1])!==Replay.door(rules(),c);
@@ -72,10 +77,10 @@ function deckHTML(available,selected,action,limit){
   return `<div class="deck">${gridOrder.map(c=>{
     const capacity=count(available,c),n=count(selected,c);
     const blocked=capacity===0;
-    return `<button data-do="${action}" data-i="${c}" aria-label="${label(c)}" title="${label(c)} · 可选 ${Math.max(0,capacity-n)} 张"
+    return `<button data-do="${action}" data-i="${c}" aria-label="${label(c)}" title="${message(RecordText.deck.available,{card:label(c),count:Math.max(0,capacity-n)})}"
       class="s${Replay.suit(c)} j${c} ${isTrump(c)?'hot':''} ${n?'marked':''} ${c>=52?'joker':''}"
       ${disabled(blocked||(!n&&limit!==1&&selected.length>=limit))}>${face(c)}${pip(Replay.suit(c))}${n?`<span class="count">${n}</span>`:''}</button>`;
-  }).join('')}<span class="legend"><i></i>主牌　连续点击切换张数</span></div>`;
+  }).join('')}<span class="legend"><i></i>${RecordText.deck.legend}</span></div>`;
 }
 function toggle(list,c,limit,available){
   if(limit===1&&list.length===1&&list[0]!==c)list.length=0;
@@ -95,10 +100,10 @@ function pick({title,count,selected=[],available=all}){
 }
 function renderPick(){
   const p=pickState;
-  dialog(p.title,`<div class="row"><p>已选 <b>${p.list.length} / ${p.limit}</b> 张</p><button data-do="pClear" class="text">清空</button></div>
+  dialog(p.title,`<div class="row"><p>${message(RecordText.deck.selected,{count:`<b>${p.list.length} / ${p.limit}</b>`})}</p><button data-do="pClear" class="text">${RecordText.actions.clear}</button></div>
     ${deckHTML(p.available,p.list,'pChoose',p.limit)}
-    <div class="felt">${handHTML(p.list,'pDrop','点击牌面选择')}</div>
-    <div class="actions"><button data-do="close">取消</button><button data-do="pAccept" class="primary" ${disabled(p.list.length!==p.limit)}>确定</button></div>`,false);
+    <div class="felt">${handHTML(p.list,'pDrop',RecordText.deck.selectHint)}</div>
+    <div class="actions"><button data-do="close">${RecordText.actions.cancel}</button><button data-do="pAccept" class="primary" ${disabled(p.list.length!==p.limit)}>${RecordText.actions.accept}</button></div>`,false);
 }
 function finishPick(){
   const p=pickState;pickState=null;$('dialog').close();p.finish(p.list.slice());
@@ -110,7 +115,7 @@ const prefix='du-notebook-v1:';
 const activeKey='du-notebook-active';
 function normalize(raw){
   const valid=(a,min,max)=>Number.isInteger(a)&&a>=min&&a<=max;
-  const check=b=>{if(!b)throw Error('请导入由「手动记牌」导出的单局 JSON 牌谱。');};
+  const check=b=>{if(!b)throw Error(RecordText.errors.importFormat);};
   const cs=(a,n=25)=>{
     check(Array.isArray(a)&&a.length<=n&&a.every(c=>valid(c,0,53)));
     return a.slice();
@@ -136,8 +141,8 @@ function save(){
     game.updated=Date.now();
     localStorage.setItem(prefix+game.id,JSON.stringify(game));
     localStorage.setItem(activeKey,game.id);
-    $('saved').textContent='已保存到本机';
-  }catch{$('saved').textContent='请导出牌谱';notify('浏览器无法保存，请用「导出」备份。');}
+    $('saved').textContent=RecordText.library.saved;
+  }catch{$('saved').textContent=RecordText.library.exportPrompt;notify(RecordText.library.saveFailed);}
 }
 function listGames(){
   const list=[];
@@ -156,21 +161,21 @@ function listGames(){
 }
 function library(){
   const records=listGames();
-  dialog('我的牌谱',records.length?records.map(g=>`<div class="row">
+  dialog(RecordText.library.title,records.length?records.map(g=>`<div class="row">
     <button class="libraryRow" data-do="load" data-id="${g.id}">
-      <b>打 ${rank(level(g))} · ${trumpOf(g)}</b><span>${g.started?g.moves.length+' 步':'草稿'}</span>
+      <b>${levelText(level(g))} · ${trumpOf(g)}</b><span>${g.started?message(RecordText.library.steps,{count:g.moves.length}):RecordText.library.draft}</span>
       <small>${new Date(g.updated).toLocaleString('zh-CN',{hour12:false})}</small>
-    </button>${g.id!==game.id?`<button class="text bad" data-do="delete" data-id="${g.id}">删除</button>`:''}</div>`).join(''):'<p>录入手牌后会自动保存在此浏览器中。</p>');
+    </button>${g.id!==game.id?`<button class="text bad" data-do="delete" data-id="${g.id}">${RecordText.actions.remove}</button>`:''}</div>`).join(''):'<p>'+RecordText.library.empty+'</p>');
 }
 function download(){
   const a=document.createElement('a');
   const payload={...game,assessments:scores,model:state?.model};
   a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
-  a.download=`实战牌谱-打${rank(level(game))}-${game.id}.json`;a.click();
+  a.download=message(RecordText.library.fileName,{rank:rank(level(game)),id:game.id});a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 async function analyze(g,evalIndex=-1){
-  if(location.protocol==='file:')throw Error('请通过「启动复盘.cmd」打开手动记牌。');
+  if(location.protocol==='file:')throw Error(RecordText.errors.offline);
   const {levels,dealer,trump,owner,hand,kitty}=g;
   const moves=evalIndex===-1?g.moves:evalIndex===-2?[]:g.moves.slice(0,evalIndex+1);
   let res;
@@ -178,12 +183,12 @@ async function analyze(g,evalIndex=-1){
     res=await fetch('/api/manual',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({levels,dealer,trump,owner,hand,kitty,moves,shown:Prelude.shown(g),evalIndex}),
       signal:AbortSignal.timeout(32000)});
-  }catch{throw Error('无法连接评分引擎，请重新启动本地复盘服务。');}
-  if(res.status===404||res.status===501)throw Error('请关闭旧版服务，双击「启动复盘.cmd」再试。');
+  }catch{throw Error(RecordText.errors.engineOffline);}
+  if(res.status===404||res.status===501)throw Error(RecordText.errors.oldServer);
   const json=await res.json();
   if(!res.ok||json.error){
-    const where=json.index>=0?`第 ${Math.floor(json.index/4)+1} 墩第 ${json.index%4+1} 手 · `:'';
-    throw Error(where+(json.error||'无法分析，请核对牌面。'));
+    const where=json.index>=0?message(RecordText.errors.position,{trick:Math.floor(json.index/4)+1,play:json.index%4+1}):'';
+    throw Error(where+(json.error?uiError(json.error):RecordText.errors.checkCards));
   }
   return json;
 }
@@ -199,7 +204,7 @@ async function loadRecord(g,initial=false){
   }catch(e){
     if(initial){
       game=fresh();state=null;draw();
-      showError(e.message+' 上次的牌谱已保留，可在「我的牌谱」中重新打开。');
+      showError(e.message+' '+RecordText.errors.savedRecord);
     }
     else notify(e.message);
   }finally{busy=false;}
@@ -216,39 +221,40 @@ function configChange(patch){
   save();setup();
 }
 function setup(){
+  const t=RecordText.setup;
   const options=(list,field,value,show)=>list.map(n=>`<button data-do="${field}" data-i="${n}" class="${value===n?'on':''}" aria-pressed="${value===n}">${show(n)}</button>`).join('');
   const select=(list,id,value,show)=>`<select id="${id}">${list.map(n=>`<option value="${n}" ${n===value?'selected':''}>${show(n)}</option>`).join('')}</select>`;
   const l=level(game);
-  $('root').innerHTML=`<div class="intro row"><div><h1>${setupBackup?'更正开局':'记录一局实战'}</h1>
-    <p>只需自己的手牌。按牌桌顺序逐手录入，出牌后查看评分。</p></div></div>
+  $('root').innerHTML=`<div class="intro row"><div><h1>${setupBackup?t.editTitle:t.title}</h1>
+    <p>${t.intro}</p></div></div>
     <div class="setup">
-      <section class="cardBox config"><h2><span class="num">01</span>本局设置</h2>
+      <section class="cardBox config"><h2><span class="num">01</span>${t.settings}</h2>
         <div id="setupForm">
-          <div class="cfg"><div class="label">打几</div><div class="ranks">${options(levels,'level',l,rank)}</div></div>
-          <div class="cfg"><div class="label">主花色</div><div class="trumps">${options([0,1,2,3,-1],'trump',game.trump,n=>n<0?'无主':`<span title="${suits[n]}" aria-label="${suits[n]}" class="s${n}">${pip(n)}</span>`)}</div></div>
-          <div class="cfg"><div class="label">庄家 <small>· 负责领出第一墩</small></div><div class="seats">${options([0,1,2,3],'dealer',game.dealer,n=>seats[n])}</div></div>
+          <div class="cfg"><div class="label">${t.level}</div><div class="ranks">${options(levels,'level',l,rank)}</div></div>
+          <div class="cfg"><div class="label">${t.trump}</div><div class="trumps">${options([0,1,2,3,-1],'trump',game.trump,n=>n<0?RecordText.cards.noTrump:`<span title="${suits[n]}" aria-label="${suits[n]}" class="s${n}">${pip(n)}</span>`)}</div></div>
+          <div class="cfg"><div class="label">${t.dealer} <small>· ${t.firstLead}</small></div><div class="seats">${options([0,1,2,3],'dealer',game.dealer,n=>seats[n])}</div></div>
           <div class="cfg cfgFoot">
-            <div><label for="other">抓分方级别</label>${select(levels,'other',game.levels[1-game.dealer%2],rank)}</div>
-            <div><label for="owner">最后垫底者</label>${select([-1,0,1,2,3],'owner',game.owner,n=>seats[n]||'未记录')}</div>
+            <div><label for="other">${t.attackersLevel}</label>${select(levels,'other',game.levels[1-game.dealer%2],rank)}</div>
+            <div><label for="owner">${t.lastOwner}</label>${select([-1,0,1,2,3],'owner',game.owner,n=>seats[n]||t.unknown)}</div>
           </div>
         </div>
-        ${game.owner===0?`<div class="ownerArea"><button data-do="kitty" class="outline">${knownBottom()?'修改底牌':'补录 8 张底牌'}</button>
-          ${knownBottom()?` <button class="text" data-do="hideKitty">清空</button><p>${formatCards(sort(game.kitty))}</p>`:'<p class="hint">可留空。填入后可评估这次垫底。</p>'}</div>`:''}
+        ${game.owner===0?`<div class="ownerArea"><button data-do="kitty" class="outline">${knownBottom()?t.editKitty:t.enterKitty}</button>
+          ${knownBottom()?` <button class="text" data-do="hideKitty">${RecordText.actions.clear}</button><p>${formatCards(sort(game.kitty))}</p>`:'<p class="hint">'+t.kittyHint+'</p>'}</div>`:''}
         <div id="prelude"></div>
       </section>
       <section class="cardBox pickerPanel">
-        <div class="row"><h2><span class="num">02</span>我的手牌</h2>
-          <div class="line">${!game.hand.length?'<button class="text" data-do="sample">填入示例手牌</button>':''}
-          <button class="text" data-do="undoPick" ${disabled(!game.hand.length)}>撤销</button>
-          <button class="text" data-do="clearHand" ${disabled(!game.hand.length)}>清空</button></div></div>
-        <p class="hint">录入垫底后留在手里的 25 张牌。点两次选一对，点下方手牌可移除。</p>
+        <div class="row"><h2><span class="num">02</span>${t.myHand}</h2>
+          <div class="line">${!game.hand.length?'<button class="text" data-do="sample">'+t.sample+'</button>':''}
+          <button class="text" data-do="undoPick" ${disabled(!game.hand.length)}>${RecordText.actions.undo}</button>
+          <button class="text" data-do="clearHand" ${disabled(!game.hand.length)}>${RecordText.actions.clear}</button></div></div>
+        <p class="hint">${t.handHint}</p>
         ${deckHTML(minus(all,game.kitty),game.hand,'add',25)}
-        <div class="felt"><div class="row"><b>已选 <span class="gold">${game.hand.length}</span> / 25 张</b>
-          <small>打 ${rank(l)} · ${trumpOf(game)}　${game.dealer%2?'我方抓分':'我方坐庄'}</small></div>
+        <div class="felt"><div class="row"><b>${message(RecordText.deck.selected,{count:`<span class="gold">${game.hand.length}</span> / 25`})}</b>
+          <small>${message(t.summary,{level:rank(l),trump:trumpOf(game),role:game.dealer%2?t.attacking:t.defending})}</small></div>
           ${handHTML(game.hand,'remove')}</div>
-        <div class="row setupActions"><div class="hint">${game.hand.length===25?'手牌已齐，'+seats[game.dealer]+'先出。':'还需选择 '+(25-game.hand.length)+' 张'}</div>
-          <div class="actions">${setupBackup?'<button data-do="cancelSetup">返回</button>':''}
-          <button class="primary" data-do="start" ${disabled(game.hand.length!==25)}>${setupBackup?'保存并重新分析':'开始记牌　→'}</button></div></div>
+        <div class="row setupActions"><div class="hint">${game.hand.length===25?message(t.ready,{seat:seats[game.dealer]}):message(t.missing,{count:25-game.hand.length})}</div>
+          <div class="actions">${setupBackup?'<button data-do="cancelSetup">'+RecordText.actions.back+'</button>':''}
+          <button class="primary" data-do="start" ${disabled(game.hand.length!==25)}>${setupBackup?t.reanalyze:t.start}</button></div></div>
         <div class="error" id="error" role="alert"></div>
       </section>
     </div>`;
@@ -269,18 +275,26 @@ function limit(){
   return 25-game.moves.slice(0,n).filter(m=>m.seat===s).reduce((a,b)=>a+b.cards.length,0);
 }
 const endOfGame=()=>state.done&&!viewing()&&edit<0;
-function rowLabel(i){return i===-2?'最终垫底':`第 ${1+Math.floor(i/4)} 墩 · 第 ${i%4+1} 手`;}
+const trickText=trick=>message(RecordText.board.trick,{trick});
+const dealerText=seat=>message(RecordText.board.deal,{seat:seats[seat]});
+function rowLabel(i){
+  return i===-2?RecordText.board.finalBurial:message(RecordText.board.position,{trick:1+Math.floor(i/4),play:i%4+1});
+}
 function summary(){
   const won=(state.score>=80)===(game.dealer%2===1);
   const w=state.nextLevels.indexOf(15);
+  const t=RecordText.result;
+  const bonus=state.multiplier?message(t.bonus,{multiplier:state.multiplier,points:state.bonus}):t.noBonus;
+  const outcome=w>=0?(w?t.opponentsWon:t.weWon):message(t.nextDealer,{seat:seats[state.nextDealer]});
   return `<div class="summary">
-    <div class="row"><b>${won?'我方'+titleOf(game)+'成功':'我方'+titleOf(game)+'未成功'}</b>
-      <span class="finalScore">${state.score} 分</span></div>
-    <p>抓分方赢墩 ${state.captured} 分，甩错净分 ${state.penalty} 分。底牌 ${state.kittyPoints} 分，${state.multiplier?'抠底 × '+state.multiplier+' 得 '+state.bonus+' 分。':'庄家方守底。'}</p>
-    <p>我方 ${rank(game.levels[0])} → ${rank(state.nextLevels[0])}　对方 ${rank(game.levels[1])} → ${rank(state.nextLevels[1])}　${w>=0?(w?'对方':'我方')+'赢得整场':'下局应由'+seats[state.nextDealer]+'接庄'}</p>
+    <div class="row"><b>${message(won?t.success:t.failure,{goal:titleOf(game)})}</b>
+      <span class="finalScore">${pointsText(state.score)}</span></div>
+    <p>${message(t.points,{captured:state.captured,penalty:state.penalty,kitty:state.kittyPoints,bonus})}</p>
+    <p>${message(t.levels,{us:rank(game.levels[0]),ourNext:rank(state.nextLevels[0]),them:rank(game.levels[1]),theirNext:rank(state.nextLevels[1]),outcome})}</p>
   </div>`;
 }
 function board(){
+  const t=RecordText.board;
   const n=highWater(),tail=n===game.moves.length;
   const acts=game.moves.slice(0,n);
   const i=n?Math.floor((n-1)/4):0, last=state.tricks[i];
@@ -295,55 +309,57 @@ function board(){
     const left=25-acts.filter(x=>x.seat===s).reduce((total,x)=>total+x.cards.length,0);
     const row=m?sort(m.cards):[];
     return `<div class="place seat${s}">
-      <div class="tag ${s===turn?'active':''}">${seats[s]}${s===game.dealer?'<b>庄</b>':''}<small>${left} 张</small>${s===winner?'<b>收墩</b>':''}</div>
+      <div class="tag ${s===turn?'active':''}">${seats[s]}${s===game.dealer?'<b>'+t.dealer+'</b>':''}<small>${cardCount(left)}</small>${s===winner?'<b>'+t.winner+'</b>':''}</div>
       ${m?`<div class="deskCards" title="${row.map(label).join(' ')}">${row.slice(0,5).map(c=>tile(c)).join('')}${row.length>5?`<small>+${row.length-5}</small>`:''}</div>`:''}
     </div>`;
   };
-  return `<div class="info"><strong>打 ${rank(level(game))}</strong>
-    <span class="pill">${trumpOf(game)}</span><span>${seats[game.dealer]}坐庄</span>
-    <span>目标 · ${titleOf(game)}</span><div class="actions">
-      <button class="text" data-do="openSetup">开局信息</button>
-      <button class="text" data-do="undo" ${disabled(!game.moves.length||viewing()||edit>=0)}>撤销</button>
-      <button class="text" data-do="redo" ${disabled(!redo.length||viewing()||edit>=0)}>恢复</button></div>
+  return `<div class="info"><strong>${levelText(level(game))}</strong>
+    <span class="pill">${trumpOf(game)}</span><span>${dealerText(game.dealer)}</span>
+    <span>${message(t.objective,{goal:titleOf(game)})}</span><div class="actions">
+      <button class="text" data-do="openSetup">${RecordText.setup.info}</button>
+      <button class="text" data-do="undo" ${disabled(!game.moves.length||viewing()||edit>=0)}>${RecordText.actions.undo}</button>
+      <button class="text" data-do="redo" ${disabled(!redo.length||viewing()||edit>=0)}>${RecordText.actions.redo}</button></div>
     </div>
     <div class="felt atTable"><div class="table">
-      <div class="gauge">抓分方<b>${score}</b> 分</div>
-      <span class="roundInfo">${state.done&&tail?'本局结束':(full?'上一墩已收':'逆时针出牌')}</span>
+      <div class="gauge">${t.attackers}${pointsText(`<b>${score}</b>`)}</div>
+      <span class="roundInfo">${state.done&&tail?t.finished:(full?t.collected:t.counterclockwise)}</span>
       ${seats.map((_,s)=>place(s)).join('')}
-      <div class="middle"><b>第 ${i+1} 墩</b><small>本墩 ${section.reduce((v,m)=>v+Replay.points(m.cards),0)} 分</small></div>
+      <div class="middle"><b>${trickText(i+1)}</b><small>${message(t.trickPoints,{points:section.reduce((v,m)=>v+Replay.points(m.cards),0)})}</small></div>
     </div>
-    <div class="mine"><div class="row mineRow"><span>我的手牌　<b class="gold">${hand.length} 张</b></span>
-      <small>${isLive()&&turn===0?'点击手牌选择，重复点击可改选':'仅自己可见'}</small></div>
-    ${handHTML(hand,isLive()&&turn===0?'hand':'','手牌已出完',turn===0?pending:[])}</div></div>`;
+    <div class="mine"><div class="row mineRow"><span>${message(RecordText.setup.handTitle,{count:`<b class="gold">${cardCount(hand.length)}</b>`})}</span>
+      <small>${isLive()&&turn===0?t.pickCards:t.privateHand}</small></div>
+    ${handHTML(hand,isLive()&&turn===0?'hand':'',t.emptyHand,turn===0?pending:[])}</div></div>`;
 }
 function selectedHTML(){
   return `<div class="selection">${pending.length?
-    `<b>${pending.length} 张</b><span>· ${Replay.points(pending)} 分</span><span class="line">${pending.map((c,i)=>`<button data-do="unselect" data-i="${i}" title="移除这张">${formatCards([c])}</button>`).join('')}</span>`:
-    '尚未选择牌面'}</div>`;
+    `<b>${cardCount(pending.length)}</b><span>· ${pointsText(Replay.points(pending))}</span><span class="line">${pending.map((c,i)=>`<button data-do="unselect" data-i="${i}" title="${RecordText.deck.removeCard}">${formatCards([c])}</button>`).join('')}</span>`:
+    RecordText.deck.unselected}</div>`;
 }
 function entry(){
+  const t=RecordText.play;
   const controls=`<div class="actions">
-      <div class="left line"><button data-do="prev" class="outline" ${disabled(!cursor)}>← 上一步</button>
-      <button data-do="next" class="outline" ${disabled(!viewing())}>下一步 →</button></div>
-      ${cursor?'<button class="text" data-do="edit">更正这手</button>':''}
-      ${viewing()?'<button class="primary" data-do="latest">回到最新</button>':'<button class="primary" data-do="export">导出本局</button>'}</div>`;
-  if(!isLive())return `${endOfGame()?summary():`<h3>回看 · ${cursor?rowLabel(cursor-1):'开局'}</h3>
-    <p class="hint">${cursor?'实出　'+formatCards(game.moves[cursor-1].cards):'从开局手牌开始回放'}</p>`}
+      <div class="left line"><button data-do="prev" class="outline" ${disabled(!cursor)}>${t.previous}</button>
+      <button data-do="next" class="outline" ${disabled(!viewing())}>${t.next}</button></div>
+      ${cursor?'<button class="text" data-do="edit">'+t.edit+'</button>':''}
+      ${viewing()?'<button class="primary" data-do="latest">'+t.latest+'</button>':'<button class="primary" data-do="export">'+t.export+'</button>'}</div>`;
+  if(!isLive())return `${endOfGame()?summary():`<h3>${message(t.review,{step:cursor?rowLabel(cursor-1):t.opening})}</h3>
+    <p class="hint">${cursor?message(t.played,{cards:formatCards(game.moves[cursor-1].cards)}):t.fromStart}</p>`}
     ${controls}<div class="error" id="error"></div>`;
   const actor=nextSeat(), own=actor===0;
   const idx=highWater(),leading=idx%4===0;
-  const heading=(edit>=0?'更正 · ':'')+`第 ${1+Math.floor(idx/4)} 墩　${seats[actor]}${leading?'领出':'跟牌'}`;
-  return `<div class="row"><h2>${heading}</h2><small>${leading?'可选同门单张、对子或多组':'需跟 '+limit()+' 张'}</small></div>
-    ${own?'<p class="hint">请从上方自己的手牌选出实际打的牌，确认后查看评分。</p><br>':
+  const title=message(leading?t.lead:t.follow,{trick:1+Math.floor(idx/4),seat:seats[actor]});
+  const heading=edit>=0?message(t.editTitle,{title}):title;
+  return `<div class="row"><h2>${heading}</h2><small>${leading?t.leadHint:message(t.followCount,{count:limit()})}</small></div>
+    ${own?'<p class="hint">'+t.chooseHand+'</p><br>':
       deckHTML(available(),pending,'public',limit())}
     ${selectedHTML()}<div class="actions">
       <div class="left line">
-        ${edit>=0?'<button class="outline" data-do="cancelEdit">取消更正</button><button class="text" data-do="truncate">从此重记</button>':
-          `<button class="text" data-do="prev" ${disabled(!cursor)}>← 回看</button>`}
-        ${leading?'<button class="text" data-do="failed" title="选择实际打出的组，再补录原甩牌和罚分">甩错记录</button>':''}
+        ${edit>=0?'<button class="outline" data-do="cancelEdit">'+t.cancelEdit+'</button><button class="text" data-do="truncate">'+t.restart+'</button>':
+          `<button class="text" data-do="prev" ${disabled(!cursor)}>${t.goBack}</button>`}
+        ${leading?'<button class="text" data-do="failed" title="'+t.throwHint+'">'+t.failedThrow+'</button>':''}
       </div>
-      <button class="text" data-do="clear" ${disabled(!pending.length)}>清空</button>
-      <button class="primary" data-do="play" ${disabled(!pending.length||!leading&&pending.length!==limit())}>${edit>=0?'保存更正':own?'确认出牌并评分':'记录'+seats[actor]+'出牌'}</button></div>
+      <button class="text" data-do="clear" ${disabled(!pending.length)}>${RecordText.actions.clear}</button>
+      <button class="primary" data-do="play" ${disabled(!pending.length||!leading&&pending.length!==limit())}>${edit>=0?RecordText.actions.saveEdit:own?t.grade:message(t.record,{seat:seats[actor]})}</button></div>
       <div class="error" id="error" role="alert"></div>`;
 }
 function scoreTargets(){
@@ -352,59 +368,61 @@ function scoreTargets(){
   return keys;
 }
 function report(){
+  const t=RecordText.report;
   const ids=scoreTargets().filter(i=>i<highWater()),k=ids.at(-1),a=scores[k];
-  const header=`<div class="row"><h2>我的表现</h2><button data-do="scoring" class="text">评分说明 ⓘ</button></div>`;
-  if(!ids.length)return header+`<p class="hint">记录你的第一手牌后，这里会显示本局${titleOf(game)}的估计概率、评分和可供比较的打法。</p>`;
-  const trend=`<div class="row chartTitle"><span>我方${titleOf(game)}概率走势</span><span>逐手 · 点击跳转</span></div>
+  const header=`<div class="row"><h2>${t.title}</h2><button data-do="scoring" class="text">${t.scoring}</button></div>`;
+  if(!ids.length)return header+`<p class="hint">${message(t.intro,{goal:titleOf(game)})}</p>`;
+  const trend=`<div class="row chartTitle"><span>${message(t.trend,{goal:titleOf(game)})}</span><span>${t.trendHint}</span></div>
     <div class="trend">${ids.map(i=>{
       const item=scores[i],v=item?.options?.[0].success;
       const msg=rowLabel(i)+(v==null?'':' · '+fmt(v)+'%');
       return `<button class="${i===k?'current':''} ${item?.score<90?'loss':''}" data-do="jump" data-i="${Math.max(0,i+1)}" title="${msg}" aria-label="${msg}"><i style="height:${v??0}%"></i></button>`;
     }).join('')}</div>`;
-  if(!a)return header+`<p class="hint">${rowLabel(k)} · 正在根据当时可见信息推演…</p>`+trend;
-  if(a.error)return header+`<p id="calcError" class="hint"></p><button data-do="retry" class="text" data-i="${k}">重新评分</button>`+trend;
+  if(!a)return header+`<p class="hint">${rowLabel(k)} · ${t.estimating}</p>`+trend;
+  if(a.error)return header+`<p id="calcError" class="hint"></p><button data-do="retry" class="text" data-i="${k}">${t.retry}</button>`+trend;
   const actual=a.options[0],best=Math.max(...a.options.map(o=>o.success));
   const delta=best-actual.success;
   const last=scores[ids.at(-2)]?.options?.[0].success;
   const diff=last==null?null:actual.success-last;
-  const grade=a.forced?(k%4?'必跟':'必出'):fmt(a.score);
+  const grade=a.forced?(k%4?t.forcedFollow:t.forcedLead):fmt(a.score);
   const rows=a.options.map((o,i)=>`<div class="pickRow ${i===0?'picked':''}">
-    <span class="caption">${!i?(o.ai?'我与 AI':k===-2?'我垫底':'我选择'):o.ai?'AI 首选':'候选'}</span>
+    <span class="caption">${!i?(o.ai?t.both:k===-2?t.myKitty:t.myPlay):o.ai?t.ai:t.alternative}</span>
     ${formatCards(sort(o.cards))}<b>${fmt(o.success)}%</b></div>`).join('');
-  const desc=a.forced?'只有这一种合法出法，不计入均分。':
-    delta<.001?'本手与所比较打法中的最高估计持平。':
-    `比本次最佳候选低 ${fmt(delta)} 个百分点。${delta<=2*a.stderr?'差距接近抽样误差，暂难区分优劣。':`差值的抽样标准误约 ${fmt(a.stderr)} 个百分点。`}`;
+  const desc=a.forced?t.forcedHint:
+    delta<.001?t.tied:
+    message(t.gap,{delta:fmt(delta)})+
+      (delta<=2*a.stderr?t.close:message(t.standardError,{error:fmt(a.stderr)}));
   const choices=ids.filter(i=>scores[i]?.options&&!scores[i].forced);
   const decisions=choices.map(i=>scores[i]);
   const worst=choices.reduce((low,i)=>low===undefined||scores[i].score<scores[low].score?i:low,undefined);
   const finished=ids.filter(i=>scores[i]?.options).length;
   const failedCount=ids.filter(i=>scores[i]?.error).length;
   const mean=decisions.length?decisions.reduce((sum,x)=>sum+x.score,0)/decisions.length:0;
-  const totals=finished+failedCount<ids.length?`正在评分 · 已完成 ${finished} / ${ids.length}`:
-    failedCount?`有 ${failedCount} 手暂时无法评分，请点击记录重试。`:
-    decisions.length?`可选决策 ${decisions.length} 次 · 平均 ${fmt(mean)} 分`:'每手都只有一种合法出法。';
+  const totals=finished+failedCount<ids.length?message(t.progress,{finished,total:ids.length}):
+    failedCount?message(t.unrated,{count:failedCount}):
+    decisions.length?message(t.mean,{count:decisions.length,mean:fmt(mean)}):t.allForced;
   const replayWorst=finished===ids.length&&worst!==undefined&&scores[worst].score<100 ?
-    `<button class="text" data-do="jump" data-i="${Math.max(0,worst+1)}" title="${rowLabel(worst)}">回看最低分 · ${fmt(scores[worst].score)} 分 →</button>`:'';
-  return header+`<p class="note">${rowLabel(k)}　${a.samples} 组暗牌推演</p>
-    <div class="metric"><div><div class="grade">${grade}${a.forced?'':'<small>/ 100</small>'}</div><small>${k===-2?'垫底':'本手'}评分</small></div>
-    <p><b>${fmt(actual.success)}%</b><br><small>我方${titleOf(game)}概率</small></p></div>
+    `<button class="text" data-do="jump" data-i="${Math.max(0,worst+1)}" title="${rowLabel(worst)}">${message(t.worst,{points:fmt(scores[worst].score)})}</button>`:'';
+  return header+`<p class="note">${message(t.samples,{step:rowLabel(k),count:a.samples})}</p>
+    <div class="metric"><div><div class="grade">${grade}${a.forced?'':'<small>/ 100</small>'}</div><small>${k===-2?t.burialScore:t.moveScore}</small></div>
+    <p><b>${fmt(actual.success)}%</b><br><small>${message(t.probability,{goal:titleOf(game)})}</small></p></div>
     ${rows}<p class="note">${desc}</p>
-    ${diff===null?'':`<p class="note">比上次估计 ${diff>0?'+':''}${fmt(diff)} 个百分点，包含其他人出牌的影响。</p>`}
+    ${diff===null?'':`<p class="note">${message(t.change,{delta:(diff>0?'+':'')+fmt(diff)})}</p>`}
     ${trend}${endOfGame()?`<div class="note line">${totals} ${replayWorst}</div>`:''}`;
 }
 function historyHTML(){
-  const step=`<button class="moveRow ${cursor===0?'focus':''}" data-do="jump" data-i="0">开局手牌${knownBottom()?'与垫底':''}</button>`;
+  const step=`<button class="moveRow ${cursor===0?'focus':''}" data-do="jump" data-i="0">${knownBottom()?RecordText.history.openingKitty:RecordText.history.opening}</button>`;
   return step+state.tricks.map((t,i)=>{
     const end=t.start+t.size,seen=end<=cursor&&t.size===4;
     const items=game.moves.slice(t.start,end).map((m,k)=>{
       const id=t.start+k, shown=id<cursor;
       const a=scores[id];
       return `<button data-do="jump" data-i="${id+1}" class="moveRow ${id+1===cursor?'focus':''}">
-        <span class="who">${shown?seats[m.seat]:'—'}</span>${shown?formatCards(m.cards):'<small>待回放</small>'}
-        <small class="${shown&&a?.score>=90?'good':''}">${shown&&m.penalty?'罚 '+m.penalty:''}
-        ${shown&&!m.seat?`<b>${a?.forced?(id%4?'必跟':'必出'):a?.options?fmt(a.score)+' 分':a?.error?'重试':'…'}</b>`:''}</small></button>`;
+        <span class="who">${shown?seats[m.seat]:'—'}</span>${shown?formatCards(m.cards):'<small>'+RecordText.history.hidden+'</small>'}
+        <small class="${shown&&a?.score>=90?'good':''}">${shown&&m.penalty?message(RecordText.history.penalty,{penalty:m.penalty}):''}
+        ${shown&&!m.seat?`<b>${a?.forced?(id%4?RecordText.report.forcedFollow:RecordText.report.forcedLead):a?.options?pointsText(fmt(a.score)):a?.error?RecordText.actions.retry:'…'}</b>`:''}</small></button>`;
     }).join('');
-    return `<div class="trickHeader"><span>第 ${i+1} 墩</span><span>${seen?seats[t.winner]+'收墩　'+t.points+' 分':''}</span></div>`+items;
+    return `<div class="trickHeader"><span>${trickText(i+1)}</span><span>${seen?message(RecordText.history.winner,{seat:seats[t.winner],points:t.points}):''}</span></div>`+items;
   }).join('');
 }
 function drawLive(){
@@ -412,8 +430,8 @@ function drawLive(){
     <div class="live"><section class="cardBox tableBox" id="board"></section>
       <section class="cardBox entry" id="entry"></section></div>
     <div class="reportWrap"><section class="cardBox report" id="report"></section>
-    <section class="cardBox logBox"><div class="row"><h2>出牌记录</h2>
-      <button class="text" data-do="latest">最新 · ${game.moves.length} 步</button></div>
+    <section class="cardBox logBox"><div class="row"><h2>${RecordText.history.title}</h2>
+      <button class="text" data-do="latest">${message(RecordText.history.latest,{count:game.moves.length})}</button></div>
       <div class="logRows" id="rows"></div>
     </section></div></div>`;
   updateInput();updateReport(true);
@@ -427,7 +445,7 @@ function updateReport(locate=false){
   const rows=$('rows'),scroll=rows.scrollTop;
   const followEnd=!viewing()&&rows.scrollHeight-scroll-rows.clientHeight<2;
   $('report').innerHTML=report();
-  if($('calcError')) $('calcError').textContent='暂时无法推演，请核对牌谱或重试。';
+  if($('calcError')) $('calcError').textContent=RecordText.errors.simulationFailed;
   rows.innerHTML=historyHTML();
   const active=rows.querySelector('.focus');
   if(followEnd)rows.scrollTop=rows.scrollHeight;
@@ -447,7 +465,7 @@ async function processScores(){
       try{result=(await analyze(game,k)).assessment;}
       catch(e){result={error:e.message};}
       if(ver!==revision||!started())continue;
-      scores[k]=result||{error:'无结果'};
+      scores[k]=result||{error:RecordText.errors.noResult};
       updateReport();
     }
   }finally{working=false;}
@@ -480,18 +498,19 @@ async function submit(attempt=[],penalty=0){
   await replaceMoves(moves,id);
 }
 async function failed(){
+  const t=RecordText.failedThrow;
   if(highWater()%4)return;
-  if(!pending.length){showError('请先选择甩错后实际落桌的那一组，再补录整手尝试。');return;}
+  if(!pending.length){showError(t.chooseLead);return;}
   const actual=pending.slice(),pool=nextSeat()===0?handAt(highWater()):available();
   const door=Replay.door(rules(),actual[0]);
   const choices=minus(pool,actual).filter(c=>Replay.door(rules(),c)===door);
   let added=[];
   const repaint=()=>{
-    dialog('记录甩错',`<p>实际领出　${formatCards(actual)}</p><p>选择被收回的牌。评估使用整手尝试，扣牌只按实际领出。</p>
+    dialog(t.title,`<p>${message(t.lead,{cards:formatCards(actual)})}</p><p>${t.hint}</p>
       <div id="returns">${deckHTML(choices,added,'returned',limit()-actual.length)}</div>
-      <div class="selection">收回　${formatCards(added)}</div>
-      <div class="row" style="margin-top:14px"><label>罚分　<input id="fine" type="number" step="5" min="5" max="125" value="${actual.length*5}"></label>
-      <button class="primary" id="confirmThrow" ${disabled(!added.length)}>确认甩错</button></div>`,false);
+      <div class="selection">${message(t.returned,{cards:formatCards(added)})}</div>
+      <div class="row" style="margin-top:14px"><label>${t.penalty}<input id="fine" type="number" step="5" min="5" max="125" value="${actual.length*5}"></label>
+      <button class="primary" id="confirmThrow" ${disabled(!added.length)}>${t.confirm}</button></div>`,false);
     $('returns').onclick=e=>{
       const btn=e.target.closest('[data-do=returned]');if(!btn)return;
       const fine=$('fine').value;
@@ -510,26 +529,29 @@ function go(at){
   cursor=Math.max(0,Math.min(game.moves.length,at));edit=-1;pending=[];drawLive();
 }
 function openSetup(){
-  dialog('开局信息',`<p>打 ${rank(level(game))} · ${trumpOf(game)} · ${seats[game.dealer]}坐庄</p>
-    <p>我方级别 ${rank(game.levels[0])}，对方级别 ${rank(game.levels[1])}。最后垫底者为${seats[game.owner]||'未记录'}。</p>
-    ${knownBottom()?`<p>我垫下的牌　${formatCards(sort(game.kitty))}</p>`:''}
-    <div id="preHistory"></div><div class="actions"><button data-do="close">返回</button>
-    <button data-do="revise" class="outline">更正开局</button></div>`);
+  const t=RecordText.setup;
+  dialog(t.info,`<p>${levelText(level(game))} · ${trumpOf(game)} · ${dealerText(game.dealer)}</p>
+    <p>${message(t.details,{us:rank(game.levels[0]),them:rank(game.levels[1]),owner:seats[game.owner]||t.unknown})}</p>
+    ${knownBottom()?`<p>${message(t.myKitty,{cards:formatCards(sort(game.kitty))})}</p>`:''}
+    <div id="preHistory"></div><div class="actions"><button data-do="close">${RecordText.actions.back}</button>
+    <button data-do="revise" class="outline">${t.editTitle}</button></div>`);
   Prelude.render($('preHistory'),game,{readonly:true});
 }
 function scoring(){
-  dialog('怎样理解评分',`<p><b>先看本局目标。</b>庄家方要把抓分方的结算分压在 80 以下，抓分方要达到 80 分。本局概率针对这个目标，不能代表整场比赛的胜率。</p>
-    <p><b>再看这手牌。</b>用你的手牌、你最后垫下的已知底牌和当时公开的信息，按缺门与余牌数等条件抽取 192 组可能的暗牌。把你的出牌和 AI 排在前面的最多四手牌，在同一批局面中分别打完。结果只是一种模拟估计。</p>
-    <p>评分从 100 分起，减去你与本次最佳候选的概率差。例如你有 62% 的机会、最佳候选为 70%，则得 92 分。必跟不计均分。AI 首选来自原模型，模拟结果可能更看好另一手。</p>
-    <p>走势图按你的决策顺序显示目标达成概率。分差还会受到别家打出的牌和抽样误差影响，不能把所有波动归因于某一手。</p>
-    <p>最终垫底比较固定主花色和垫底权，只改八张底牌。早期亮反与他家的动作只记录，不打分。</p>`);
+  const t=RecordText.scoring;
+  dialog(t.title,`<p><b>${t.goalHeading}</b>${t.goal}</p>
+    <p><b>${t.choiceHeading}</b>${t.choice}</p>
+    <p>${t.rating}</p>
+    <p>${t.chart}</p>
+    <p>${t.burial}</p>`);
 }
 function guide(){
-  dialog('手动记牌',`<p>固定你在下方。选本局打几、主花色与庄家，再录入你开打时的 25 张手牌。其他人的手牌从始至终都不用填写。</p>
-    <p>轮到自己就点手牌。轮到其他三家，从牌面表选他们实际出的牌。连续点击依次选一张、两张、取消。确认后自动切换座位，计算每墩赢家。</p>
-    <p>甩牌失败时先选择实际打出的组，再点「甩错记录」选择收回的牌和罚分。发现记错可以撤销、恢复、回看更正，或从指定位置重记。</p>
-    <p>← → 逐手回放，Enter 确认，Ctrl+Z 撤销。记录会自动保存在本浏览器。导出 JSON 可用于备份或在另一台装有本程序的电脑上继续。</p>
-    <div class="actions"><button data-do="scoring" class="outline">了解评分</button></div>`);
+  const t=RecordText.guide;
+  dialog(t.title,`<p>${t.setup}</p>
+    <p>${t.record}</p>
+    <p>${t.throw}</p>
+    <p>${t.keys}</p>
+    <div class="actions"><button data-do="scoring" class="outline">${t.scoring}</button></div>`);
 }
 const actions={
   close:()=>$('dialog').close(),
@@ -554,7 +576,7 @@ const actions={
   remove:i=>{cutOne(game.hand,i);save();setup();},
   undoPick:()=>{game.hand.pop();save();setup();},
   clearHand:()=>configChange({hand:[]}),
-  kitty:async()=>{const cs=await pick({title:'我最后垫下的 8 张牌',count:8,selected:game.kitty,available:minus(all,game.hand)});if(cs)configChange({kitty:cs});},
+  kitty:async()=>{const cs=await pick({title:RecordText.setup.kittyTitle,count:8,selected:game.kitty,available:minus(all,game.hand)});if(cs)configChange({kitty:cs});},
   hideKitty:()=>configChange({kitty:[]}),
   pChoose:i=>{const p=pickState;toggle(p.list,i,p.limit,p.available);renderPick();},
   pDrop:i=>{cutOne(pickState.list,i);renderPick();},
@@ -583,7 +605,7 @@ const actions={
   redo:()=>{if(redo.length)replaceMoves([...game.moves,redo.at(-1)],game.moves.length,'redo');},
   edit:()=>{if(cursor){edit=cursor-1;pending=game.moves[edit].cards.slice();drawLive();}},
   cancelEdit:()=>go(cursor),
-  truncate:()=>ask('从这里重新记录','将保留这一手之前的记录，原来的完整牌谱仍保存在「我的牌谱」中。',()=>{
+  truncate:()=>ask(RecordText.library.restartTitle,RecordText.library.restartPrompt,()=>{
     const copy=structuredClone(game);copy.id=nextId();copy.moves=copy.moves.slice(0,edit);loadRecord(copy);
   }),
   retry:i=>{delete scores[i];processScores();},
@@ -600,7 +622,7 @@ const actions={
   },
   delete:(i,btn)=>{
     const id=btn.dataset.id;
-    ask('删除这份牌谱','仅删除本浏览器中选择的记录，无法恢复。',()=>{
+    ask(RecordText.library.deleteTitle,RecordText.library.deletePrompt,()=>{
       localStorage.removeItem(prefix+id);library();
     });
   }
@@ -625,7 +647,7 @@ $('sourceFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file)return;
   try{
-    if(file.size>1024*1024)throw Error('手动牌谱文件过大。');
+    if(file.size>1024*1024)throw Error(RecordText.errors.tooLarge);
     await loadRecord(normalize(JSON.parse((await file.text()).replace(/^\uFEFF/,''))));
   }catch(err){notify(err.message);}
 };
@@ -638,7 +660,7 @@ function boot(){
     restored=listGames().find(g=>g.id===id);
   }catch{}
   if(restored&&!offline){
-    $('root').innerHTML='<p>正在打开上次的牌谱…</p>';
+    $('root').innerHTML='<p>'+RecordText.library.opening+'</p>';
     loadRecord(restored,true);
   }else draw();
 }

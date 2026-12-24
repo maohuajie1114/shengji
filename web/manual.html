@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f6f2">
-  <title>手动记牌 · 双倍升级</title>
+  <title>Record Game · Double Up</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="manual.css">
   <link rel="stylesheet" href="prelude.css">
@@ -20,31 +20,35 @@
   </svg>
   <header>
     <div class="siteHeader">
-      <div class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</div>
-      <nav class="modeNav" aria-label="对局与规则">
-        <a href="index.html">AI 对局</a>
-        <span aria-current="page">手动记牌</span>
-        <button type="button" id="openRules" aria-label="游戏规则" aria-haspopup="dialog" aria-controls="rulebook">游戏规则</button>
+      <div class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">Double Up</div>
+      <nav class="modeNav" aria-label="Play and rules">
+        <a href="index.html">AI Matches</a>
+        <span aria-current="page">Record Game</span>
+        <button type="button" id="openRules" aria-label="Rules" aria-haspopup="dialog" aria-controls="rulebook">Rules</button>
       </nav>
       <span id="saved"></span>
       <div class="tools">
-        <button data-do="guide" aria-label="使用说明" title="使用说明" class="guideBtn">?</button>
-        <button data-do="library">我的牌谱</button>
-        <button data-do="import">导入</button>
-        <button data-do="export">导出</button>
-        <button class="primary" data-do="new">＋ 新局</button>
+        <button data-do="guide" aria-label="Help" title="Help" class="guideBtn">?</button>
+        <button data-do="library">My records</button>
+        <button data-do="import">Import</button>
+        <button data-do="export">Export</button>
+        <button class="primary" data-do="new">+ New game</button>
       </div>
       <input id="sourceFile" type="file" accept=".json,application/json" hidden>
     </div>
   </header>
   <main>
-    <div id="offline" hidden>请双击项目目录里的「启动复盘.cmd」使用本地评分和记牌功能。</div>
+    <div id="offline" hidden>Open start game.cmd in the project folder to record and rate a game.</div>
     <div id="root"></div>
   </main>
-  <dialog id="dialog"><div class="modalTop row"><h2 id="modalTitle"></h2><button data-do="close" aria-label="关闭">✕</button></div><div id="modalBody"></div></dialog>
+  <dialog id="dialog"><div class="modalTop row"><h2 id="modalTitle"></h2><button data-do="close" aria-label="Close">✕</button></div><div id="modalBody"></div></dialog>
   <div role="status" id="toast" hidden></div>
+  <script src="locales/site.zh-CN.js"></script>
+  <script src="localization.js"></script>
+  <script src="locales/rules.zh-CN.js"></script>
   <script src="rulebook.js"></script>
   <script src="replay.js"></script>
+  <script src="locales/record.zh-CN.js"></script>
   <script src="prelude.js"></script>
   <script src="manual.js"></script>
 </body>

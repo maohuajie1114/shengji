@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <meta name="theme-color" content="#f4f5f1">
-  <title>AI 对局 · 双倍升级</title>
+  <title>AI Matches · Double Up</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="navigation.css">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -19,41 +19,41 @@
   </svg>
   <header>
     <div class="siteHeader">
-      <h1 class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</h1>
-      <nav class="modeNav" aria-label="对局与规则">
-        <span aria-current="page">AI 对局</span>
-        <a href="manual.html">手动记牌</a>
-        <button type="button" id="openRules" aria-label="游戏规则" aria-haspopup="dialog" aria-controls="rulebook">游戏规则</button>
+      <h1 class="siteBrand"><img src="logo.svg" width="34" height="34" alt="">Double Up</h1>
+      <nav class="modeNav" aria-label="Play and rules">
+        <span aria-current="page">AI Matches</span>
+        <a href="manual.html">Record Game</a>
+        <button type="button" id="openRules" aria-label="Rules" aria-haspopup="dialog" aria-controls="rulebook">Rules</button>
       </nav>
       <span id="source" class="meta"></span>
       <div class="tools">
-        <button data-do="help" title="操作说明与快捷键 (?)" aria-label="操作说明与快捷键"><i data-icon="help"></i></button>
+        <button data-do="help" title="Controls and shortcuts (?)" aria-label="Controls and shortcuts"><i data-icon="help"></i></button>
         <span class="divider"></span>
-        <button data-do="notes" title="记录或查看关键步骤 (B)" aria-label="复盘笔记"><i data-icon="mark"></i><span id="noteTitle">笔记</span></button>
-        <button data-do="import" title="导入 JSON 牌谱" aria-label="导入"><i data-icon="upload"></i><span>导入</span></button>
-        <button data-do="export" title="导出整场 JSON 牌谱" aria-label="导出"><i data-icon="download"></i><span>导出</span></button>
-        <button data-do="new" class="primary"><i data-icon="add"></i>新对局</button>
+        <button data-do="notes" title="Bookmark or annotate this play (B)" aria-label="Replay notes"><i data-icon="mark"></i><span id="noteTitle">Notes</span></button>
+        <button data-do="import" title="Import JSON replay" aria-label="Import"><i data-icon="upload"></i><span>Import</span></button>
+        <button data-do="export" title="Export full match as JSON" aria-label="Export"><i data-icon="download"></i><span>Export</span></button>
+        <button data-do="new" class="primary"><i data-icon="add"></i>New match</button>
         <input type="file" id="file" accept="application/json,.json" hidden>
       </div>
     </div>
   </header>
   <main id="workspace" hidden>
-    <section class="stage" aria-label="复盘牌桌">
+    <section class="stage" aria-label="Replay table">
       <div class="status">
-        <nav aria-label="选择局数" class="game">
-          <button data-do="gamePrev" aria-label="上一局" title="上一局"><i data-icon="left"></i></button>
-          <button data-do="games" title="整场记录与选局" id="gameLabel"></button>
-          <button data-do="gameNext" aria-label="下一局" title="下一局"><i data-icon="right"></i></button>
+        <nav aria-label="Select game" class="game">
+          <button data-do="gamePrev" aria-label="Previous game" title="Previous game"><i data-icon="left"></i></button>
+          <button data-do="games" title="Match history and game selection" id="gameLabel"></button>
+          <button data-do="gameNext" aria-label="Next game" title="Next game"><i data-icon="right"></i></button>
         </nav>
         <div id="levels"></div>
         <div id="trump"></div>
         <label class="perspective"><i data-icon="eye"></i>
-          <select id="perspective" aria-label="选择复盘视角">
-            <option value="-1">全知视角</option>
-            <option value="0">甲的视角</option>
-            <option value="1">乙的视角</option>
-            <option value="2">丙的视角</option>
-            <option value="3">丁的视角</option>
+          <select id="perspective" aria-label="Replay perspective">
+            <option value="-1">All hands</option>
+            <option value="0">Seat A</option>
+            <option value="1">Seat B</option>
+            <option value="2">Seat C</option>
+            <option value="3">Seat D</option>
           </select>
           <i data-icon="down"></i>
         </label>
@@ -61,25 +61,25 @@
       <div class="felt" id="felt"></div>
       <div class="controls">
         <div class="scrub">
-          <button data-do="start" title="回到发牌亮主阶段 (Home)">亮主</button>
+          <button data-do="start" title="Return to the deal (Home)">Declare trump</button>
           <div class="range">
             <div class="track" id="ticks"></div>
-            <input id="cursor" type="range" min="0" max="1" value="0" aria-label="本局复盘进度">
+            <input id="cursor" type="range" min="0" max="1" value="0" aria-label="Replay progress">
           </div>
-          <button data-do="end" title="跳到本局结算 (End)">结算</button>
+          <button data-do="end" title="Jump to scoring (End)">Scoring</button>
         </div>
         <div class="transport">
           <div id="progress"></div>
           <div class="playback">
-            <button data-do="trickPrev" title="上一墩 (↑)" aria-label="上一墩"><i data-icon="back"></i></button>
-            <button data-do="prev" title="上一步 (←)" aria-label="上一步"><i data-icon="prev"></i></button>
-            <button data-do="play" class="primary round" title="播放或暂停 (空格)" aria-label="播放或暂停"></button>
-            <button data-do="next" title="下一步 (→)" aria-label="下一步"><i data-icon="next"></i></button>
-            <button data-do="trickNext" title="下一墩 (↓)" aria-label="下一墩"><i data-icon="forward"></i></button>
+            <button data-do="trickPrev" title="Previous trick (↑)" aria-label="Previous trick"><i data-icon="back"></i></button>
+            <button data-do="prev" title="Previous play (←)" aria-label="Previous play"><i data-icon="prev"></i></button>
+            <button data-do="play" class="primary round" title="Play or pause (Space)" aria-label="Play or pause"></button>
+            <button data-do="next" title="Next play (→)" aria-label="Next play"><i data-icon="next"></i></button>
+            <button data-do="trickNext" title="Next trick (↓)" aria-label="Next trick"><i data-icon="forward"></i></button>
           </div>
           <div class="misc">
             <label class="speed">
-              <select id="speed" aria-label="播放速度">
+              <select id="speed" aria-label="Playback speed">
                 <option value=".5">0.5×</option>
                 <option value="1" selected>1.0×</option>
                 <option value="1.5">1.5×</option>
@@ -88,7 +88,7 @@
               </select>
               <i data-icon="down"></i>
             </label>
-            <button data-do="fullscreen" title="全屏切换 (F)" aria-label="全屏切换"><i data-icon="expand"></i></button>
+            <button data-do="fullscreen" title="Toggle full screen (F)" aria-label="Toggle full screen"><i data-icon="expand"></i></button>
           </div>
         </div>
       </div>
@@ -97,14 +97,14 @@
       <div id="fork" hidden></div>
       <section class="history">
         <div class="panelTitle">
-          <h2><i data-icon="history"></i>对局记录</h2>
-          <button data-do="locate" title="定位到当前一步"><i data-icon="locate"></i>定位</button>
+          <h2><i data-icon="history"></i>Match history</h2>
+          <button data-do="locate" title="Find current play"><i data-icon="locate"></i>Locate</button>
         </div>
         <div id="log"></div>
       </section>
       <section class="decisions">
         <div class="panelTitle">
-          <h2><i data-icon="layers"></i><span id="decisionTitle">AI 决策</span></h2>
+          <h2><i data-icon="layers"></i><span id="decisionTitle">AI decision</span></h2>
           <span id="actor"></span>
         </div>
         <div id="detail"></div>
@@ -115,14 +115,18 @@
   <dialog id="modal" aria-labelledby="heading">
     <div class="panelTitle">
       <h2 id="heading"></h2>
-      <button data-do="close" title="关闭 (Esc)" aria-label="关闭"><i data-icon="close"></i></button>
+      <button data-do="close" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
     </div>
     <div id="content"></div>
   </dialog>
   <div id="toast" role="status" hidden></div>
+  <script src="locales/site.zh-CN.js"></script>
+  <script src="localization.js"></script>
+  <script src="locales/rules.zh-CN.js"></script>
   <script src="rulebook.js"></script>
   <script src="sample.js"></script>
   <script src="replay.js"></script>
+  <script src="locales/matches.zh-CN.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

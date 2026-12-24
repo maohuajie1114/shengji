@@ -21,6 +21,9 @@ MODEL = ROOT / "models" / "champion.txt"
 MANUAL = ROOT / "build" / ("manual.exe" if os.name == "nt" else "manual")
 MODES = {"ai": str(MODEL), "base": "base", "random": "random"}
 FILES = {"index.html": "text/html", "style.css": "text/css", "logo.svg": "image/svg+xml",
+         "localization.js": "text/javascript",
+         "locales/site.zh-CN.js": "text/javascript", "locales/rules.zh-CN.js": "text/javascript",
+         "locales/matches.zh-CN.js": "text/javascript", "locales/record.zh-CN.js": "text/javascript",
          "navigation.css": "text/css", "rulebook.js": "text/javascript",
          "manual.html": "text/html", "manual.js": "text/javascript", "manual.css": "text/css",
          "prelude.js": "text/javascript", "prelude.css": "text/css",
@@ -38,10 +41,10 @@ def replay(seed, a, b, branch, version):
         cmd = [EXE, "replay", str(seed), MODES[a], MODES[b], *map(str, branch)]
         p = subprocess.run(cmd, capture_output=True, timeout=30, cwd=ROOT)
         if p.returncode:
-            messages = {b"play not found":"找不到出牌位置", b"bad alternative":"候选已变化，请重新生成",
-                        b"game not found":"找不到该局", b"invalid lead":"领出须选同一门的牌，所有主牌算一门。",
-                        b"wrong count":"跟牌张数必须与首家实际打出的张数一致。",
-                        b"invalid follow":"请优先跟足同门牌，依次匹配拖拉机和对子。同门不足时须全部跟出。"}
+            messages = {b"play not found":"Play not found.", b"bad alternative":"The candidates have changed. Generate the match again.",
+                        b"game not found":"Game not found.", b"invalid lead":"Lead cards of the same suit. All trumps count as one suit.",
+                        b"wrong count":"Play the same number of cards as the leader.",
+                        b"invalid follow":"Follow suit, matching tractors first and then pairs. If short, play all cards of that suit."}
             if branch and p.stderr.strip() in messages:
                 raise ValueError(messages[p.stderr.strip()])
             raise RuntimeError(p.stderr.decode(errors="replace"))
@@ -69,12 +72,12 @@ def request(path):
                 values = q["cards"][0].split(",")
                 if ("option" in q or not 1<=len(values)<=25 or
                         any(not c.isascii() or not c.isdigit() or len(c)>2 or int(c)>53 for c in values)):
-                    raise ValueError("请选择有效的手牌。")
+                    raise ValueError("Select valid cards from your hand.")
                 choice = "cards="+",".join(values)
             else:
                 choice = integer("option", 3)
                 if not choice:
-                    raise ValueError("请选择其他候选。")
+                    raise ValueError("Choose another candidate.")
             branch = (integer("game", 511), integer("trick", 24), integer("play", 3), choice)
         return "application/json", replay(seed, a, b, branch, model_id())
     name = "index.html" if url.path == "/" else url.path[1:]
@@ -87,12 +90,12 @@ def manual(data):
     """Send only one hand, the public play history and an optional known kitty."""
     def integer(value, lo, hi):
         if type(value) is not int or not lo <= value <= hi:
-            raise ValueError("数值不在允许范围内。")
+            raise ValueError("Value out of range.")
         return value
 
     def array(values, lo, hi):
         if not isinstance(values, list) or not lo <= len(values) <= hi:
-            raise ValueError("牌张数或记录数有误。")
+            raise ValueError("Invalid card or record count.")
         return values
 
     def cards(values, lo=0, hi=25):
@@ -100,7 +103,7 @@ def manual(data):
         return [len(values), *(integer(c, 0, 53) for c in values)]
 
     if not isinstance(data, dict):
-        raise ValueError("无法识别记牌数据。")
+        raise ValueError("Unrecognized game record.")
     moves = array(data["moves"], 0, 100)
     target = integer(data.get("evalIndex", -1), -2, len(moves)-1)
     seq = [integer(x,3,14) for x in array(data["levels"],2,2)]
@@ -116,18 +119,18 @@ def manual(data):
     seq.append(len(moves))
     for move in moves:
         if not isinstance(move,dict):
-            raise ValueError("出牌记录格式有误。")
+            raise ValueError("Invalid play format.")
         seq.append(integer(move["seat"],0,3))
         seq.extend(cards(move["cards"],1))
         seq.extend(cards(move.get("attempt",[])))
         seq.append(integer(move.get("penalty",0),0,125))
     if not MANUAL.is_file():
-        raise RuntimeError("缺少手动记牌引擎，请关闭服务并双击启动复盘.cmd。")
+        raise RuntimeError("The recording engine is missing. Stop the server and open start game.cmd.")
     with SLOTS:
         proc = subprocess.run([MANUAL, MODEL], input=(" ".join(map(str,seq))+"\n").encode(),
                               capture_output=True, timeout=30, cwd=ROOT)
     if proc.returncode:
-        raise RuntimeError("本地引擎计算失败，请检查牌谱后重试。")
+        raise RuntimeError("The local engine failed. Check the record and try again.")
     result = json.loads(proc.stdout)
     result["model"] = model_id()
     return result
@@ -155,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             code,result=400,{"error":str(exc)}
         except (RuntimeError, subprocess.TimeoutExpired, OSError) as exc:
             self.log_error("%s",exc)
-            code,result=503,{"error":"评分引擎暂时不可用，请重启本地复盘服务。"}
+            code,result=503,{"error":"The rating engine is unavailable. Restart the local server."}
         self.reply(code,"application/json",json.dumps(result,ensure_ascii=False).encode())
 
     def do_GET(self):
@@ -192,9 +195,9 @@ def review_running(port):
     """Reuse the browser's local storage origin if the running server supports both pages."""
     conn = HTTPConnection("127.0.0.1", port, timeout=1)
     try:
-        conn.request("GET", "/navigation.css")
+        conn.request("GET", "/localization.js")
         response = conn.getresponse()
-        page = (WEB / "navigation.css").read_bytes()
+        page = (WEB / "localization.js").read_bytes()
         return response.status == 200 and response.read(len(page)+1) == page
     except (OSError, HTTPException):
         return False

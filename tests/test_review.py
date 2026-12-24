@@ -23,6 +23,7 @@ class Review(unittest.TestCase):
 
     def test_complete(self):
         m = self.match
+        self.assertEqual(m["players"], ["ai", "base", "ai", "base"])
         self.assertEqual(m["games"][0]["levels"], [3, 3])
         self.assertEqual(m["games"][-1]["nextLevels"][m["winner"]], 15)
         self.assertEqual(m["model"], review.model_id())
@@ -46,9 +47,9 @@ class Review(unittest.TestCase):
         self.assertEqual(manual["tricks"][1]["plays"][0]["attempt"],option)
         self.assertEqual(manual["tricks"][2:],alternative["tricks"][2:])
         self.assertEqual(manual["score"],alternative["score"])
-        with self.assertRaisesRegex(ValueError, "同一门"):
+        with self.assertRaisesRegex(ValueError, "same suit"):
             review.request(request+"cards=0,0,0")
-        with self.assertRaisesRegex(ValueError, "张数"):
+        with self.assertRaisesRegex(ValueError, "same number of cards"):
             review.request(request.replace("play=0","play=1")+"cards="+",".join(["1"]*25))
 
     def test_invalid_inputs(self):

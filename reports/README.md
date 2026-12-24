@@ -1,46 +1,62 @@
-# 双倍升级训练和对照报告
+# Double Up training and evaluation report
 
-本次交付的 [champion.txt](../models/champion.txt) 版本为 `cf1278c466b4`。这里的胜率只衡量本仓库裁判、模拟时序和所列策略下的相对表现。
+English | [简体中文](README.zh-CN.md)
 
-## 预留牌序上的整场结果
+The released model is [champion.txt](../models/champion.txt), version `cf1278c466b4`. These win rates measure relative performance under this repository’s rules engine, simulated timing and listed opponents.
 
-每个种子从双方打 3 开始，直到一方升过 A。候选队先坐甲丙，再坐乙丁。两场按局号使用相同的洗牌与时序随机流，庄家、主牌及比赛长度允许随策略变化。每对种子计 0、0.5 或 1 胜，按种子有放回重采样 5,000 次，取 95% 百分位区间。没有舍弃未打完的对局。裁判发现非法提交或超过 512 局仍未结束会立即报错，整批停止。
+## Full matches on held-out seeds
 
-下表的胜率都属于对阵左侧的队伍。第一组中，最终版 AI 赢了 3,506 场（87.65%），固定规则机器人赢了 494 场（12.35%）。
+For each seed, both teams start at level 3 and play until one team advances past A. The team under evaluation plays seats A and C in the first match, then B and D in the second. Both matches use the same shuffle and timing streams for each game number. The players’ decisions can change the dealer, trump and match length.
 
-| 组合及原始记录 | 起始种子 | 场数 | 左侧队伍整场胜率 | 95% 区间 | 平均终局级差 |
+Each seed contributes a win fraction of 0, 0.5 or 1 across its two matches. We computed 95% percentile intervals from 5,000 bootstrap samples, resampling seeds with replacement and keeping both matches together. No unfinished matches were discarded. An illegal move or a match that remains undecided after 512 games stops the entire batch with an error.
+
+All win rates refer to **the first team listed**. In the first comparison, the final AI won 3,506 matches (87.65%) and the fixed baseline won 494 (12.35%).
+
+| Matchup and raw data | First seed | Matches | First team’s match win rate | 95% interval | Mean final level gap |
 | --- | ---: | ---: | ---: | --- | ---: |
-| [最终版对固定基线](baseline.json) | 9000000 | 4000 | 87.65% | 86.70% – 88.60% | +5.15 |
-| [最终版对首轮版本](previous.json) | 9100000 | 2000 | 75.15% | 73.45% – 76.80% | +3.33 |
-| [最终版搭配基线，对两名基线](partner.json) | 9200000 | 2000 | 73.45% | 71.70% – 75.15% | +2.97 |
-| [最终版对关闭推演的同权重版本](policy.json) | 9300000 | 2000 | 64.40% | 62.60% – 66.25% | +1.80 |
-| [仅换亮反和垫底，对基线](deal-only.json) | 9500000 | 2000 | 57.95% | 56.10% – 59.85% | +0.92 |
-| [仅换出牌和残局推演，对基线](play-only.json) | 9500000 | 2000 | 78.15% | 76.55% – 79.75% | +3.55 |
+| [Final AI vs. fixed baseline](baseline.json) | 9000000 | 4000 | 87.65% | 86.70% – 88.60% | +5.15 |
+| [Final AI vs. first training run](previous.json) | 9100000 | 2000 | 75.15% | 73.45% – 76.80% | +3.33 |
+| [Final AI and one baseline partner vs. two baseline players](partner.json) | 9200000 | 2000 | 73.45% | 71.70% – 75.15% | +2.97 |
+| [Final AI vs. the same weights with search off](policy.json) | 9300000 | 2000 | 64.40% | 62.60% – 66.25% | +1.80 |
+| [AI declarations, overcalls and burial only vs. baseline](deal-only.json) | 9500000 | 2000 | 57.95% | 56.10% – 59.85% | +0.92 |
+| [AI card play and endgame search only vs. baseline](play-only.json) | 9500000 | 2000 | 78.15% | 76.55% – 79.75% | +3.55 |
 
-固定基线使用全零调节参数和关闭推演的启发式策略，会判断主牌长度、清门、保对、送分和压牌。所有策略使用相同的候选生成器。在搭档组中，只将一名固定基线换为 AI，按种子奇偶轮换同队两个座位。四名固定基线同牌换边恒为 50%，因此替换一座带来 23.45 个百分点的提升。搭档实验仅覆盖一种固定搭档。两项模块对照共享同一组种子，不能把各项增益相加。
+The fixed baseline uses a heuristic policy with all adjustable weights set to zero and search disabled. It considers trump length, creating voids, preserving pairs, feeding points to a partner and beating the current winning play. All policies share the same candidate generator.
 
-原始 JSON 的 `wins` 是每个种子的两场胜场数。整场统计中 `games` 表示局数，`failed` 仅指甩牌被破。甩错是合法尝试，按规则收回多余牌和计罚。另做了[混合压力测试](stress.json)，逐步检查 10,000 局、691,668 次出牌的牌张守恒、合法性和结算，包含随机策略。该测试的胜负字段只按接庄方计数，不用于衡量牌力。
+In the partner test, the AI replaces one baseline player. The parity of the seed determines which of the two teammates it replaces. With four baseline players, replaying the same deals from opposite sides always yields 50%. Replacing one seat raised the team’s win rate by 23.45 percentage points. This test covered only one partner policy. The last two comparisons use the same seeds to isolate different parts of the AI. Their gains cannot be added together.
 
-## 模型与选版
+In the raw JSON, `wins` records how many of the two matches the first team won for each seed. In match evaluations, `games` counts individual games and `failed` counts failed throws. A failed throw is a legal attempt. The leader takes back the extra cards and incurs the prescribed penalty.
 
-依据《双倍升级-游戏规则.md》，原文件 SHA-256 为 `a69fadea1025dace8b20012294fde4dbe9084e6170474fdac1f96abb7856489f`。模拟发牌和响应采用独立时序，首局抢亮，其后确定性庄家等发满选花色。反底在轮初门槛下同时决策，按牌力和独立到达顺序比较。被破的组若长度和牌力相同，以牌面编号最小者实出。
+A separate [stress test with mixed policies](stress.json), including random play, checked card conservation, legality and scoring across 10,000 games and 691,668 plays. Its win field tracks only which side deals next and does not measure playing strength.
 
-这里选用可解释的特征评分和镜像扰动进化策略。每一轮都生成多组正负方向，在共同牌序上双方直接自博弈并换边。用回报差异估计更新方向，按一、二阶移动矩归一化。训练运行在本机 CPU，无需真人数据或 GPU。没有训练设计草案中的 GRU 价值网络。
+## Training and model selection
 
-| 轮次 | 单局训练 | 整场训练 | 总局数 | 权重 |
+Training used the original Chinese Double Up rules, whose SHA-256 was `a69fadea1025dace8b20012294fde4dbe9084e6170474fdac1f96abb7856489f`. This hash identifies the supplied file before the addition of language links and the replacement of illustrations with text card examples in the [English rules](../RULES.md) and [Chinese rules](../RULES.zh-CN.md).
+
+The simulator uses independent timing for dealing cards and responding to declarations. In the first game, players race to declare. In later games, the designated dealer waits for a full hand before choosing a suit. Players challenging for the kitty decide simultaneously against the declaration standing at the start of that round. Strength decides the winner, with an independent arrival order breaking ties. If two vulnerable groups in a failed throw have the same length and strength, the group with the lowest card ID becomes the actual lead.
+
+The model uses interpretable feature scores and an evolution strategy with mirrored perturbations. Each update samples several directions and pits the positively and negatively perturbed policies against each other in self-play. The policies exchange sides on the same deals. Differences in returns estimate the update direction, which is normalized with moving estimates of the first and second moments. Training ran on a local CPU without human game data or a GPU. The GRU value network proposed in the design draft was never trained.
+
+| Run | Single-game training | Full-match training | Total games | Weights |
 | --- | ---: | ---: | ---: | --- |
-| [第一轮](training-1.json) | 393,216 局 | 7,680 场 | 538,033 | [32 个可调参数](../models/first.txt) |
-| [第二轮](training-2.json) | 2,064,384 局 | 36,864 场 | 2,686,015 | [扩展到 64 个参数](../models/policy.txt) |
+| [First](training-1.json) | 393,216 games | 7,680 matches | 538,033 | [32 adjustable parameters](../models/first.txt) |
+| [Second](training-2.json) | 2,064,384 games | 36,864 matches | 2,686,015 | [Expanded to 64 parameters](../models/policy.txt) |
 
-单局回报使用实际升差与 0.25 的下局庄权权重，除以 5.25，越过 A 时直接按胜负取 ±1。整场阶段只优化最终胜负。第一轮训练首出、跟牌、亮反和垫底，第二轮加入缺门、明示牌、座次、搭档送分与末墩保留等交互。两轮共 214,345,700 次实际出牌。重复运行首轮得到相同权重，重复局数未计入训练量。
+In single-game training, the reward starts with the difference in levels gained. Add 0.25 if the team deals next or subtract 0.25 if the opponents do, then divide by 5.25. A game that ends the match instead yields +1 for a win or −1 for a loss. Full-match training optimizes only the final outcome.
 
-开发阶段每批固定用 7000000 起的牌序检查。残局选版使用 7300000 和 7400000 起的牌序。分别尝试了四张手牌时推演 [8](search-dev.json)、[16](search16-dev.json)、[32](search32-dev.json) 次。再将推演提前到[六张](depth6-dev.json)，并测试[七张对六张](depth7-dev.json)。七张版直接对六张版胜率为 50.67%，区间跨过 50%，保留计算量较低的六张版。选版数据与正式对照分开。
+The first run trained leads, responses, declarations, overcalls and burial. The second added interactions involving voids, exposed cards, seat order, passing points to a partner and saving cards for the last trick. The two runs produced 214,345,700 plays. Repeating the first run gave identical weights. The training totals exclude that repeat.
 
-每个座位只看本座手牌、已公开的信息和当前由本人垫下的底牌。推演对三家剩余容量、公开缺门及未知底牌做加权分配。亮过的牌使用软权重，允许已被垫下。所有候选共享同批假想暗牌，后续各座使用关闭递归推演的策略。推演考虑实际升级、胜负、接庄与小权重分差。没有保留本人早先见过但已被他人重垫的旧底明细作为模型特征。领出覆盖单张、对子、全部拖拉机和精选甩牌，跟牌优先求解义务，再将大量可选补牌截到最多 64 个。当前评测没有穷举所有合法甩牌，也没有人类对手的强度标尺。
+Development checks used seeds starting at 7000000 for every batch. Endgame model selection used separate sequences starting at 7300000 and 7400000. With four cards left, we tried [8](search-dev.json), [16](search16-dev.json) and [32](search32-dev.json) rollouts. We then started search at [six cards](depth6-dev.json) and tested [seven cards against six](depth7-dev.json). The seven-card version won 50.67% of their head-to-head matches. Its interval included 50%, so we retained the less expensive six-card version. Model selection and the final comparisons used separate data.
 
-## 复现
+Each player sees their own hand, public information and the current kitty if they buried it. Search samples weighted assignments of unseen cards to the other three hands and the unknown kitty, respecting remaining hand sizes and publicly revealed voids. Previously exposed cards receive soft weights because they may have been buried. If another player has since taken and reburied the kitty, the model has no feature for the earlier contents.
 
-在仓库根目录执行下列命令。训练每轮保存权重和训练记录，默认不改动发布模型。第二轮从第一轮的最后一步继续。
+All candidate plays face the same sampled deals. Each seat then plays out the game with recursive search disabled. Search considers actual level gains, match outcome, the next dealer and a small weight on the score margin.
+
+Lead candidates include singles, pairs, all tractors and selected throws. For a response, the engine resolves mandatory follow requirements first and caps the number of optional completions at 64. The evaluation does not exhaust every legal throw. There is no benchmark against human players.
+
+## Reproduction
+
+Run the following commands from the repository root. Each training run saves its weights and log. The released model remains unchanged by default. The second run starts from the final step of the first.
 
 ```powershell
 ./build.ps1 all
@@ -55,4 +71,4 @@ python train.py eval --only deal --seed 9500000 --pairs 1000 --out build/deal.js
 python train.py eval --only play --seed 9500000 --pairs 1000 --out build/play.json
 ```
 
-模型文本的第一个整数为采样次数，0 表示关闭搜索，之后为 64 个权重。开启搜索时最后一项为开始推演的手牌张数。更换发布权重后执行 `python review.py --sample` 刷新离线示例。历史 JSON 牌谱直接重放实际动作，与更换后的权重无关。
+The first integer in a model file is the sample count. A value of 0 disables search. The next 64 numbers are the weights. If search is enabled, the last value sets the hand size at which search starts. After replacing the released weights, run `python review.py --sample` to refresh the offline example. Historical JSON replays use the recorded actions regardless of any change to the weights.

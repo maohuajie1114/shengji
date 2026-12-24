@@ -325,10 +325,10 @@ Deal deal(uint64_t seed, int dealer, std::array<int,2> levels, const Policies& p
 }
 
 Cards chooseBurial(const Policy& p,const Cards& hand33,const Rules& r,bool attack,Rng& rng) {
-    if(hand33.size()!=33) throw std::invalid_argument("垫底前需要 33 张牌。");
+    if(hand33.size()!=33) throw std::invalid_argument("You need 33 cards before burying.");
     Counts n{};
     for(int c:hand33) if(c<0 || c>=54 || ++n[c]>2)
-        throw std::invalid_argument("垫底前牌面无效。");
+        throw std::invalid_argument("Invalid card in the hand before burial.");
     uint64_t mask=burial(p,hand33,r,attack,rng);
     Cards out;
     for(int i=0;i<33;++i) if(mask&(1ULL<<i)) out.push_back(hand33[i]);

@@ -2,9 +2,10 @@
 // Reconstruct public state one action at a time. Keep the original record immutable
 // so a substitution can be compared with the same move in the original game.
 const Replay = (() => {
-  const events = {
-    show: '首亮', raise: '加固', counter: '反主', take: '拿底', bury: '垫底',
-    bid: '抢反底', steal: '反底成功', switch: '换庄', redeal: '重发'
+  // The same module can also validate replay files outside the browser.
+  const events = typeof SiteText !== 'undefined' ? SiteText.events : {
+    show: 'Show', raise: 'Reinforce', counter: 'Overcall', take: 'Take kitty', bury: 'Bury',
+    bid: 'Bid', steal: 'Claim kitty', switch: 'Change dealer', redeal: 'Redeal'
   };
   const suit = c => Math.floor(c / 13);
   const rank = c => c >= 52 ? c - 37 : c % 13 + 2;
@@ -22,7 +23,7 @@ const Replay = (() => {
       || power(f,b) - power(f,a) || a - b);
   }
   function check(ok) {
-    if (!ok) throw Error('牌谱格式不正确，请导入由复盘界面导出的 JSON 文件。');
+    if (!ok) throw Error(typeof SiteText !== 'undefined' ? SiteText.invalidReplay : 'Invalid replay JSON.');
   }
   function validate(game) {
     const num = (n,min=-10000,max=10000) => Number.isInteger(n) && n>=min && n<=max;
