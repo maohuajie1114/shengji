@@ -323,4 +323,16 @@ Deal deal(uint64_t seed, int dealer, std::array<int,2> levels, const Policies& p
         return std::move(a.d);
     }
 }
+
+Cards chooseBurial(const Policy& p,const Cards& hand33,const Rules& r,bool attack,Rng& rng) {
+    if(hand33.size()!=33) throw std::invalid_argument("垫底前需要 33 张牌。");
+    Counts n{};
+    for(int c:hand33) if(c<0 || c>=54 || ++n[c]>2)
+        throw std::invalid_argument("垫底前牌面无效。");
+    uint64_t mask=burial(p,hand33,r,attack,rng);
+    Cards out;
+    for(int i=0;i<33;++i) if(mask&(1ULL<<i)) out.push_back(hand33[i]);
+    if(out.size()!=8) throw std::logic_error("invalid burial");
+    return out;
+}
 } // namespace du

@@ -1,5 +1,5 @@
 param(
-  [ValidateSet("game","rules","deal","test","all")][string]$Target = "game"
+  [ValidateSet("game","rules","deal","manual","test","all")][string]$Target = "game"
 )
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
@@ -20,9 +20,12 @@ $engine = "src\rules.cpp src\deal.cpp src\engine.cpp src\strategy.cpp src\search
 if ($Target -in "rules","test","all") { Build-Target "rules_test" "src\rules.cpp tests\rules_test.cpp" }
 if ($Target -in "deal","test","all") { Build-Target "deal_test" "src\rules.cpp src\deal.cpp tests\deal_test.cpp" }
 if ($Target -in "game","all") { Build-Target "doubleup" "$engine src\main.cpp" }
+if ($Target -in "game","manual","all") { Build-Target "manual" "$engine src\estimate.cpp src\manual.cpp" }
 if ($Target -in "test","all") {
   Build-Target "engine_test" "$engine tests\engine_test.cpp"
-  foreach ($entry in "rules_test","deal_test","engine_test") {
+  Build-Target "manual_test" "$engine src\estimate.cpp tests\manual_test.cpp"
+  Build-Target "estimate_test" "$engine src\estimate.cpp tests\estimate_test.cpp"
+  foreach ($entry in "rules_test","deal_test","engine_test","manual_test","estimate_test") {
     & ".\build\$entry.exe"
     if ($LASTEXITCODE) { throw "$entry failed" }
   }

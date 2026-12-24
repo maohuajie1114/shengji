@@ -1,0 +1,74 @@
+.prelude {
+  --pre-accent:var(--jade,#09634b);
+  --pre-line:var(--line,#dfe8e3);
+  --pre-muted:var(--dim,#65756f);
+  color:var(--ink,#1a302b); font-size:13px;
+  border-block:1px solid var(--pre-line);
+  container-type:inline-size;
+}
+.prelude > summary {
+  padding:11px 0; font-weight:600; cursor:pointer; color:var(--pre-accent);
+}
+.prelude > summary span {
+  display:inline-block; margin-left:5px; font-size:11px;
+  background:#e8f3ec; color:#226348; border-radius:5px; padding:1px 6px;
+}
+.prelude > ol {padding:0; margin:0 0 9px; list-style:none}
+.prelude > ol:empty {display:none}
+.prelude > ol li {
+  display:grid; grid-template-columns:18px 38px 56px 1fr auto; gap:4px; align-items:center;
+  padding:5px 3px; border-top:1px solid var(--pre-line); font-size:12px;
+}
+.prelude > ol li.editing {background:#edf7f1}
+.prelude > ol strong {font-weight:550}
+.prelude > ol small {font-size:11px; color:var(--pre-muted)}
+.prelude .pre-seat {
+  text-align:center; background:#e2f1eb; color:#17624d;
+  border-radius:5px; padding:3px 0; font-weight:600;
+}
+.prelude .pre-seat.other {background:#fbefdb; color:#814b13}
+.prelude .pre-cards {display:flex; align-items:center; flex-wrap:wrap; gap:4px; color:var(--pre-muted)}
+.prelude .pre-face {color:#1a302b; font:650 14px "Segoe UI","Microsoft YaHei",sans-serif}
+.prelude .pre-face.red {color:#ca253c}
+.prelude .pre-fields, .prelude .pre-actions, .prelude .pre-faces, .prelude .pre-sync {
+  display:flex; gap:6px; align-items:center; margin:0 0 8px;
+}
+.prelude .pre-fields select {
+  appearance:auto; min-width:0; width:100%; padding:7px; margin:0;
+  background:white; color:inherit; font-size:13px;
+  border:1px solid #d7e2dc; border-radius:7px;
+}
+.prelude .pre-fields select:first-child {width:65%}
+.prelude .pre-faces[hidden] {display:none}
+.prelude button {
+  display:inline-flex; align-items:center; justify-content:center;
+  background:transparent; font-size:12px; color:var(--pre-accent);
+  border:0; border-radius:7px; padding:7px 6px;
+  font-weight:550; white-space:nowrap; cursor:pointer; margin:0;
+}
+.prelude .pre-faces {gap:4px; flex-wrap:wrap}
+.prelude .pre-faces button {
+  border:1px solid #dae2dc; background:white; min-width:40px;
+  flex:1; gap:2px; padding:7px 2px; min-height:36px;
+}
+.prelude .pre-faces button small {font-size:10px; color:var(--pre-muted)}
+.prelude button:hover:not(:disabled) {background:#eef6f1}
+.prelude .pre-faces [aria-pressed=true] {border-color:#21846a; background:#e4f4ed}
+.prelude .pre-actions {gap:3px; flex-wrap:wrap}
+.prelude .pre-actions .add {background:var(--pre-accent); color:white; padding-inline:11px}
+.prelude .pre-actions .add:hover:not(:disabled) {background:#07513d}
+.prelude button.pickup, .prelude button.remove {margin-left:auto}
+.prelude button.pickup {background:#e6f3ec; padding-inline:9px}
+.prelude button.remove {color:#a33636}
+.prelude .pre-sync {
+  background:#fdf3e1; color:#7a551f; padding:3px 8px;
+  font-size:12px; justify-content:space-between; border-radius:7px;
+}
+.prelude .pre-editor p {
+  margin:0 0 12px; font-size:12px; color:var(--pre-muted); line-height:1.6;
+}
+@container (max-width:328px) {
+  .prelude .pre-faces button {flex-basis:26%}
+  .prelude .pre-actions {gap:2px}
+  .prelude .pre-actions button {padding-inline:5px}
+}

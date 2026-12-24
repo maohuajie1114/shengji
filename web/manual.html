@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f6f2">
+  <title>手动记牌 · 双倍升级</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="manual.css">
+  <link rel="stylesheet" href="prelude.css">
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="s0" viewBox="0 0 24 24"><path d="M12 1C8 6 2 8.5 2 14a5 5 0 009 3q-.5 4-4 6h10q-3.5-2-4-6a5 5 0 009-3C22 8.5 16 6 12 1Z"/></symbol>
+    <symbol id="s1" viewBox="0 0 24 24"><path d="M12 22C8 18 1 13 1 8a6 6 0 0111-3 6 6 0 0111 3c0 5-7 10-11 14Z"/></symbol>
+    <symbol id="s2" viewBox="0 0 24 24"><path d="M12 1a5 5 0 013.4 8.7A5.5 5.5 0 1113 17q.5 4 4 6H7q3.5-2 4-6A5.5 5.5 0 118.6 9.7 5 5 0 0112 1Z"/></symbol>
+    <symbol id="s3" viewBox="0 0 24 24"><path d="M12 .5 21.2 12 12 23.5 2.8 12Z"/></symbol>
+    <symbol id="s4" viewBox="0 0 24 24"><path d="M2 5l6 5 4-8 4 8 6-5-2 13H4zm2 15h16v2H4Z"/></symbol>
+  </svg>
+  <header>
+    <div class="top">
+      <div class="brand"><img src="logo.svg" width="34" height="34" alt="">双倍升级</div>
+      <nav><strong>手动记牌</strong><a href="index.html">AI 对局</a></nav>
+      <span id="saved"></span>
+      <div class="tools">
+        <button data-do="guide" aria-label="使用说明" title="使用说明" class="guideBtn">?</button>
+        <button data-do="library">我的牌谱</button>
+        <button data-do="import">导入</button>
+        <button data-do="export">导出</button>
+        <button class="primary" data-do="new">＋ 新局</button>
+      </div>
+      <input id="sourceFile" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <main>
+    <div id="offline" hidden>请双击项目目录里的「启动复盘.cmd」使用本地评分和记牌功能。</div>
+    <div id="root"></div>
+  </main>
+  <dialog id="dialog"><div class="modalTop row"><h2 id="modalTitle"></h2><button data-do="close" aria-label="关闭">✕</button></div><div id="modalBody"></div></dialog>
+  <div role="status" id="toast" hidden></div>
+  <script src="replay.js"></script>
+  <script src="prelude.js"></script>
+  <script src="manual.js"></script>
+</body>
+</html>

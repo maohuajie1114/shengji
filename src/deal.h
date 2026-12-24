@@ -24,4 +24,6 @@ struct Deal {
 // -1 for the opening dealer. A supplied log is overwritten, never used for decisions.
 Deal deal(uint64_t seed, int dealer, std::array<int,2> levels,
           const std::array<Policy,4>& policies, DealLog* log = nullptr);
+struct Rules;
+Cards chooseBurial(const Policy&, const Cards& hand33, const Rules&, bool attack, Rng&);
 } // namespace du

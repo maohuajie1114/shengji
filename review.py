@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from functools import lru_cache
 import hashlib
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -17,8 +18,11 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 EXE = ROOT / "build" / ("doubleup.exe" if os.name == "nt" else "doubleup")
 MODEL = ROOT / "models" / "champion.txt"
+MANUAL = ROOT / "build" / ("manual.exe" if os.name == "nt" else "manual")
 MODES = {"ai": str(MODEL), "base": "base", "random": "random"}
 FILES = {"index.html": "text/html", "style.css": "text/css", "logo.svg": "image/svg+xml",
+         "manual.html": "text/html", "manual.js": "text/javascript", "manual.css": "text/css",
+         "prelude.js": "text/javascript", "prelude.css": "text/css",
          "app.js": "text/javascript", "replay.js": "text/javascript", "sample.js": "text/javascript"}
 SLOTS = threading.BoundedSemaphore(3)
 
@@ -78,7 +82,81 @@ def request(path):
     return FILES[name], (WEB / name).read_bytes()
 
 
+def manual(data):
+    """Send only one hand, the public play history and an optional known kitty."""
+    def integer(value, lo, hi):
+        if type(value) is not int or not lo <= value <= hi:
+            raise ValueError("数值不在允许范围内。")
+        return value
+
+    def array(values, lo, hi):
+        if not isinstance(values, list) or not lo <= len(values) <= hi:
+            raise ValueError("牌张数或记录数有误。")
+        return values
+
+    def cards(values, lo=0, hi=25):
+        array(values, lo, hi)
+        return [len(values), *(integer(c, 0, 53) for c in values)]
+
+    if not isinstance(data, dict):
+        raise ValueError("无法识别记牌数据。")
+    moves = array(data["moves"], 0, 100)
+    target = integer(data.get("evalIndex", -1), -2, len(moves)-1)
+    seq = [integer(x,3,14) for x in array(data["levels"],2,2)]
+    seq.extend([integer(data["dealer"],0,3), integer(data["trump"],-1,3),
+                integer(data["owner"],-1,3), target])
+    seq.extend(cards(data["hand"],25,25))
+    seq.extend(cards(data.get("kitty",[]),0,8))
+    for exposed in array(data.get("shown",[[],[],[],[]]),4,4):
+        seq.extend(cards(exposed))
+    # Even when a saved game is reviewed, no later move reaches the evaluator.
+    if target != -1:
+        moves = moves[:target+1] if target >= 0 else []
+    seq.append(len(moves))
+    for move in moves:
+        if not isinstance(move,dict):
+            raise ValueError("出牌记录格式有误。")
+        seq.append(integer(move["seat"],0,3))
+        seq.extend(cards(move["cards"],1))
+        seq.extend(cards(move.get("attempt",[])))
+        seq.append(integer(move.get("penalty",0),0,125))
+    if not MANUAL.is_file():
+        raise RuntimeError("缺少手动记牌引擎，请关闭服务并双击启动复盘.cmd。")
+    with SLOTS:
+        proc = subprocess.run([MANUAL, MODEL], input=(" ".join(map(str,seq))+"\n").encode(),
+                              capture_output=True, timeout=30, cwd=ROOT)
+    if proc.returncode:
+        raise RuntimeError("本地引擎计算失败，请检查牌谱后重试。")
+    result = json.loads(proc.stdout)
+    result["model"] = model_id()
+    return result
+
+
+class ReviewServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR can silently attach two listeners to the same port.
+    allow_reuse_address = os.name != "nt"
+
+
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/manual":
+            return self.send_error(404)
+        if self.headers.get_content_type() != "application/json":
+            return self.send_error(415)
+        try:
+            length=int(self.headers.get("Content-Length","0"))
+            if not 0<length<=65536:
+                return self.send_error(413)
+            payload=json.loads(self.rfile.read(length))
+            result=manual(payload)
+            code=400 if "error" in result else 200
+        except (KeyError, ValueError, TypeError, RecursionError) as exc:
+            code,result=400,{"error":str(exc)}
+        except (RuntimeError, subprocess.TimeoutExpired, OSError) as exc:
+            self.log_error("%s",exc)
+            code,result=503,{"error":"评分引擎暂时不可用，请重启本地复盘服务。"}
+        self.reply(code,"application/json",json.dumps(result,ensure_ascii=False).encode())
+
     def do_GET(self):
         code = 200
         try:
@@ -91,6 +169,9 @@ class Handler(BaseHTTPRequestHandler):
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             self.log_error("%s", e)
             return self.send_error(503, "Engine failed")
+        self.reply(code,kind,data)
+
+    def reply(self,code,kind,data):
         self.send_response(code)
         self.send_header("Content-Type", kind+"; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -106,20 +187,37 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def serve(port, launch):
-    if not EXE.is_file() or not MODEL.is_file():
-        raise FileNotFoundError("Run build.ps1 and check models/champion.txt first.")
+def manual_running(port):
+    """Reuse this origin so double-clicking again can reopen the local notebook."""
+    conn = HTTPConnection("127.0.0.1", port, timeout=1)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        conn.request("GET", "/manual.html")
+        response = conn.getresponse()
+        page = (WEB / "manual.html").read_bytes()
+        return response.status == 200 and response.read(len(page)+1) == page
+    except (OSError, HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
+def serve(port, launch):
+    if not all(path.is_file() for path in (EXE, MANUAL, MODEL)):
+        raise FileNotFoundError("Run build.ps1 and check models/champion.txt first.")
+    if launch and port and manual_running(port):
+        webbrowser.open(f"http://127.0.0.1:{port}/manual.html")
+        return
+    try:
+        server = ReviewServer(("127.0.0.1", port), Handler)
     except OSError:
         if not launch:
             raise
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = ReviewServer(("127.0.0.1", 0), Handler)
     with server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"Double Up  {url}\nPress Ctrl+C to stop.", flush=True)
+        print(f"Double Up  {url}manual.html\nPress Ctrl+C to stop.", flush=True)
         if launch:
-            webbrowser.open(url)
+            webbrowser.open(url+"manual.html")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
